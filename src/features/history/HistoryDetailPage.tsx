@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { useAppServices } from '@/app/services-context';
+import { ModelOutput } from '@/components/ModelOutput';
 import { ProviderIcon } from '@/components/ProviderIcon';
 import { Button } from '@/components/ui/Button';
 import type { EvaluationValue } from '@/core/arena/types';
@@ -77,7 +78,11 @@ export function HistoryDetailPage() {
             </dl>
             <div className="flex-1 p-4">
               <p className="mb-2 text-xs text-muted">Token 输入 / 输出: {formatTokens(result.usage.inputTokens, result.usage.outputTokens)}</p>
-              <pre className="max-h-[360px] overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-6">{result.text || result.error?.message || '暂无输出'}</pre>
+              <ModelOutput
+                className="max-h-[360px]"
+                emptyText={result.error?.message || '暂无输出'}
+                text={result.text}
+              />
             </div>
             <footer className="grid grid-cols-2 gap-3 border-t border-line p-4">
               <Button

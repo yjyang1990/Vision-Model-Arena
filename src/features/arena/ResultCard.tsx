@@ -6,6 +6,7 @@ import {
   Repeat,
 } from '@phosphor-icons/react';
 
+import { ModelOutput } from '@/components/ModelOutput';
 import { ProviderIcon } from '@/components/ProviderIcon';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/Button';
@@ -85,9 +86,11 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
             {result.error.httpStatus !== null && <p>HTTP {result.error.httpStatus}</p>}
           </div>
         ) : (
-          <pre className="max-h-[330px] min-h-36 overflow-auto whitespace-pre-wrap break-words font-sans text-sm leading-6 text-ink">
-            {result.text || (running ? '正在等待模型返回内容...' : '暂无输出')}
-          </pre>
+          <ModelOutput
+            className="max-h-[330px] min-h-36"
+            emptyText={running ? '正在等待模型返回内容...' : '暂无输出'}
+            text={result.text}
+          />
         )}
       </div>
 
