@@ -1,38 +1,22 @@
 # Backend Development Guidelines
 
-> Best practices for backend development in this project.
+## Status: Not Applicable
 
----
+Vision Model Arena intentionally has no application backend. Vercel serves only the Vite `dist/`
+directory. Do not add Route Handlers, Vercel/Edge Functions, API proxies, authentication services,
+cloud databases, object storage, queues, cron jobs, or server-side secrets without a new approved
+architecture decision.
 
-## Overview
+Provider requests go directly from the browser to the user-configured HTTPS Origin. Images remain
+in page memory and model configurations/history use the browser's IndexedDB.
 
-This directory contains guidelines for backend development. Fill in each file with your project's specific conventions.
+## Boundary Check
 
----
+- `dist/` contains static HTML/CSS/JS only.
+- The repository has no `api/`, `server/`, or Function output.
+- Vercel has no API Key environment variables or paid runtime dependencies.
+- Endpoints that do not support browser CORS are unsupported; do not work around this with a proxy.
 
-## Guidelines Index
-
-| Guide | Description | Status |
-|-------|-------------|--------|
-| [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
-| [Database Guidelines](./database-guidelines.md) | ORM patterns, queries, migrations | To fill |
-| [Error Handling](./error-handling.md) | Error types, handling strategies | To fill |
-| [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
-| [Logging Guidelines](./logging-guidelines.md) | Structured logging, log levels | To fill |
-
----
-
-## How to Fill These Guidelines
-
-For each guideline file:
-
-1. Document your project's **actual conventions** (not ideals)
-2. Include **code examples** from your codebase
-3. List **forbidden patterns** and why
-4. Add **common mistakes** your team has made
-
-The goal is to help AI assistants and new team members understand how YOUR project works.
-
----
-
-**Language**: All documentation should be written in **English**.
+For browser storage, provider, error, and quality contracts, use the
+[frontend specifications](../frontend/index.md). The other files in this directory are inactive
+templates and must not be treated as implementation guidance for this project.

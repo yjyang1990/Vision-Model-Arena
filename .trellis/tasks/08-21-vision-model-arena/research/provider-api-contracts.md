@@ -3,6 +3,7 @@
 ## Status
 
 - Researched from first-party documentation on 2026-08-21.
+- Updated for the confirmed browser-direct, inline-Base64 architecture.
 - Planning input for the MVP; concrete SDK versions remain an implementation-time decision.
 
 ## Sources
@@ -12,6 +13,7 @@
 - [Create a model response](https://developers.openai.com/api/reference/cli/resources/responses/methods/create)
 - [TypeScript Responses API image input example](https://developers.openai.com/api/reference/typescript/resources/beta/subresources/responses/methods/create)
 - [Current text-and-vision model overview](https://developers.openai.com/api/docs/models/text)
+- [Official JavaScript SDK browser warning](https://github.com/openai/openai-node)
 
 ### Anthropic
 
@@ -19,6 +21,8 @@
 - [Create a Message](https://platform.claude.com/docs/en/api/messages/create)
 - [Streaming Messages](https://platform.claude.com/docs/en/build-with-claude/streaming)
 - [Authentication](https://platform.claude.com/docs/en/manage-claude/authentication)
+- [Official TypeScript SDK browser guard](https://github.com/anthropics/anthropic-sdk-typescript/blob/main/src/client.ts)
+- [Official SDK issue: organization-level CORS rejection](https://github.com/anthropics/anthropic-sdk-typescript/issues/703)
 
 ## Confirmed Provider Differences
 
@@ -59,9 +63,18 @@ The orchestration layer owns concurrency, cancellation, timestamps and result pe
 - A custom model means a user-supplied model ID, API Base URL and API Key attached to one of those two types.
 - Do not expose arbitrary headers, payload templates, response selectors or scripts.
 - Send image bytes inline for the single-image, single-turn MVP; do not add provider file-upload lifecycle management.
+- Encode in the browser once and send directly to each provider. OpenAI receives a Base64 data URL; Anthropic receives the shared Base64 payload and explicit media type.
 - Use streaming so `first_response_ms` is measured at the first textual delta and `total_latency_ms` at the terminal event.
 - Normalize input/output Token usage when a provider returns it; preserve “unavailable” when it does not.
 - Do not hard-code current model aliases or pricing. Model IDs are configuration, and optional pricing metadata must be explicitly versioned if cost estimation is enabled.
+
+## Browser-Direct Compatibility Boundary
+
+- Both official TypeScript SDKs disable browser use by default because the runtime API Key can be extracted. If used, the implementation must explicitly opt in, disable automatic retries and prevent debug logging.
+- Anthropic native browser calls require the direct-browser access Header in addition to `x-api-key` and `anthropic-version`; some organization settings still reject CORS calls.
+- A custom OpenAI- or Anthropic-compatible Base URL is supported only when its preflight response permits the deployed Vercel Origin, `POST`, all required Headers and streamed responses.
+- Missing CORS response headers cannot be fixed by application JavaScript. Such an endpoint requires a server proxy or desktop runtime, both outside the confirmed MVP architecture.
+- Timing is measured at the browser boundary and must be labeled client-observed because it includes local scheduling, network and CORS preflight.
 
 ## Compatibility Recommendation
 

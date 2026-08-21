@@ -22,16 +22,17 @@
 
 1. A fair side-by-side comparison requires the same user image and instruction to reach every selected model, with provider-required transformations made visible.
 2. Provider request, response, streaming, usage and error schemas differ, so a normalized adapter boundary is required even when several providers claim OpenAI compatibility.
-3. API Keys are secrets. A browser-only static application cannot both persist them and keep them confidential from browser storage, page scripts and network inspection.
+3. API Keys are secrets. The user has explicitly accepted plaintext IndexedDB persistence for a personal trusted-device tool; the app must therefore be honest that same-origin scripts, extensions, DevTools or a browser-profile reader can obtain them.
 4. A model’s self-reported confidence is not ground truth. Objective effect scores require a reference answer; otherwise comparison is human preference or rubric-based review.
 5. One failed provider must not determine the outcome of unrelated provider calls, so concurrency and error states must be isolated per model.
 6. Price metadata changes independently of code and is not always reported by an API. Cost must be versioned and explicitly labeled as estimated.
-7. A user-controlled Base URL becomes a server-side request target. In a hosted deployment it creates SSRF, private-network probing, redirect and DNS-rebinding risks unless outbound destinations are constrained.
+7. With browser-direct calls, a custom Base URL is no longer a server-side SSRF target. It instead becomes the exact party receiving the entered key and must support browser CORS; Origin changes and redirects therefore need explicit credential-binding rules.
 
 ## Planning Implications
 
-- Deployment/user model must be decided before credential storage or authentication can be designed.
-- Deployment/user model must also be decided before arbitrary custom Base URLs can be accepted safely.
+- The user resolved deployment as a Vercel-hosted static frontend for personal use; application authentication, server secret storage and SSRF controls are no longer required for the MVP.
+- The user selected simple plaintext IndexedDB persistence for complete model configurations, including API Keys, and rejected vault/encryption complexity. This is a confirmed personal-use risk acceptance rather than a security guarantee.
+- Custom Base URLs are limited by browser CORS and explicit destination-Origin confirmation rather than a server allowlist.
 - Code location is resolved: implementation belongs in the independent sibling `Vision-Model-Arena` project, not this Remittance repository.
 - Planning artifacts now live with the target project; no parallel task copy should be maintained in the origin repository.
 - Provider scope and recognition task can be decided after the deployment model without blocking the first decision.
