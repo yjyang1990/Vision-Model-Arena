@@ -64,6 +64,11 @@ evaluations keyPath=resultId, indexes=runId,updatedAt
   image fingerprint only, never image bytes, data URL, filename, or API Key.
 - New configurations and changes to API Key, provider, model ID, Base URL path, or Origin clear the
   prior connection status. An Origin change also clears an unchanged old key.
+- Connection testing uses the current validated form draft, so a new or edited configuration does
+  not need to be saved first. The visible test result is keyed by provider, normalized Base URL,
+  API Key, model ID, and vision support; editing any of those fields immediately makes the result
+  stale. Saving may persist the tested status only while that exact connection contract still
+  matches.
 - No environment key is required. Credential-shaped `VITE_*` values are forbidden.
 
 ### 4. Validation & Error Matrix
@@ -73,6 +78,8 @@ evaluations keyPath=resultId, indexes=runId,updatedAt
 | Empty, over 5 MB, unsupported, signature mismatch, or undecodable image | Block run with image error |
 | Fewer than two ready models or blank prompt | Block run with actionable readiness text |
 | Missing key, disabled/no-vision model, or connection status not `connected` | Block run |
+| Draft connection test has a blank key or invalid required field | Do not call the adapter; show form feedback |
+| A tested connection-contract field changes | Hide the old result and do not persist it on save |
 | Non-HTTPS URL, URL credentials, or fragment | Reject configuration save |
 | Explicit provider CORS rejection in response | `cors_blocked` |
 | Browser failure without a Response | `cors_or_network` |
@@ -97,7 +104,8 @@ evaluations keyPath=resultId, indexes=runId,updatedAt
 - Contract: OpenAI data URL, Anthropic Base64 and direct-browser header, stream deltas, cumulative
   usage, authentication headers, and secret redaction.
 - E2E: same prompt/image to two origins, sibling failure isolation, connection test, masked key and
-  refresh persistence, undecodable-image blocking, history restoration, and supported viewports.
+  refresh persistence, testing a complete unsaved draft, invalidating stale test results,
+  undecodable-image blocking, history restoration, and supported viewports.
 - Build: no source maps, server output, test keys, or credential-shaped `VITE_*` values in `dist/`.
 
 ### 7. Wrong vs Correct

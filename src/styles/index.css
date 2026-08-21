@@ -7,15 +7,15 @@
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --app: #f5f8fd;
+  --app: #f8fafd;
   --surface: #ffffff;
   --surface-soft: #f8faff;
   --ink: #111827;
-  --muted: #58677e;
+  --muted: #536278;
   --line: #dbe3ef;
   --line-strong: #c5d1e1;
-  --accent: #0f62fe;
-  --accent-hover: #0756e8;
+  --accent: #1260e8;
+  --accent-hover: #0d55d4;
   --accent-soft: #edf4ff;
   --success: #159455;
   --success-soft: #ebfaf2;
@@ -89,6 +89,21 @@ textarea {
 
 button {
   touch-action: manipulation;
+}
+
+button:not(:disabled),
+[role='button'],
+summary {
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
 }
 
 ::selection {

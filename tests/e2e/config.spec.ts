@@ -36,11 +36,12 @@ test('saves a masked key, performs a visual connection test, and persists a thir
   const keyInput = sheet.locator('#model-api-key');
   await expect(keyInput).toHaveAttribute('type', 'password');
   await keyInput.fill('e2e-config-secret-key');
-  await sheet.getByRole('button', { name: '保存配置' }).click();
-  await expect(sheet.getByText('配置已保存到当前浏览器')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: '测试连接' })).toBeEnabled();
   await sheet.getByRole('button', { name: '测试连接' }).click();
   await expect(sheet.getByText('连接成功').first()).toBeVisible();
   expect(authorization).toBe('Bearer e2e-config-secret-key');
+  await sheet.getByRole('button', { name: '保存配置' }).click();
+  await expect(sheet.getByText('配置已保存到当前浏览器')).toBeVisible();
   await sheet.getByRole('button', { name: '停用 GPT-4.1 mini' }).click();
   await expect(sheet.getByRole('button', { name: '启用 GPT-4.1 mini' })).toBeVisible();
   await sheet.getByRole('button', { name: '启用 GPT-4.1 mini' }).click();
@@ -51,6 +52,7 @@ test('saves a masked key, performs a visual connection test, and persists a thir
   await sheet.getByLabel('API Base URL').fill('https://third-model.example/v1');
   await sheet.locator('#model-api-key').fill('third-model-secret-key');
   await sheet.getByLabel('模型 ID').fill('vision-third');
+  await expect(sheet.getByRole('button', { name: '测试连接' })).toBeEnabled();
   await sheet.getByRole('button', { name: '保存配置' }).click();
   await expect(sheet.getByText('配置已保存到当前浏览器')).toBeVisible();
   await sheet.getByRole('button', { name: '关闭模型配置' }).click();

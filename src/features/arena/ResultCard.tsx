@@ -30,8 +30,8 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
     result.status === 'cancelled';
 
   return (
-    <article className="flex min-h-[390px] min-w-0 flex-col rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
-      <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+    <article className="flex min-h-[442px] min-w-0 flex-col rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
+      <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-2">
         <div className="flex min-w-0 items-center gap-3">
           <ProviderIcon provider={result.model.provider} />
           <div className="min-w-0">
@@ -39,7 +39,20 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
             {result.attempt > 1 && <p className="text-xs text-muted">第 {result.attempt} 次尝试</p>}
           </div>
         </div>
-        <StatusBadge status={result.status} />
+        <div className="flex items-center gap-1">
+          {!running && !canRetry && (
+            <button
+              aria-label="复制原文"
+              className="relative grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] text-muted transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-accent-soft hover:text-accent"
+              title="复制原文"
+              type="button"
+              onClick={() => void navigator.clipboard.writeText(result.text)}
+            >
+              <ClipboardText aria-hidden="true" size={19} />
+            </button>
+          )}
+          <StatusBadge status={result.status} />
+        </div>
       </header>
 
       <dl className="mx-4 mt-3 grid grid-cols-3 rounded-[var(--radius-control)] border border-line bg-surface-soft py-2 text-center">
@@ -61,7 +74,7 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
       <div className="flex-1 px-4 py-3">
         <div className="mb-2 flex items-center justify-between gap-3">
           <h4 className="text-sm font-semibold">识别内容</h4>
-          <span className="text-xs text-muted">
+          <span className="truncate text-xs text-muted">
             Token 输入 / 输出: {formatTokens(result.usage.inputTokens, result.usage.outputTokens)}
           </span>
         </div>
@@ -78,7 +91,7 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
         )}
       </div>
 
-      <footer className="grid grid-cols-2 gap-3 border-t border-line p-4">
+      <footer className="grid grid-cols-2 gap-3 border-t border-line p-3">
         {running ? (
           <Button className="col-span-2" icon={<Prohibit size={19} />} onClick={onCancel}>
             取消该模型
@@ -104,13 +117,6 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
               onClick={() => onEvaluation(result.evaluation === 'omission' ? null : 'omission')}
             >
               有遗漏
-            </Button>
-            <Button
-              className="col-span-2"
-              icon={<ClipboardText size={19} />}
-              onClick={() => void navigator.clipboard.writeText(result.text)}
-            >
-              复制原文
             </Button>
           </>
         )}

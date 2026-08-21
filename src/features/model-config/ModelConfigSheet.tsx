@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CheckCircle,
+  CircleNotch,
   Eye,
   EyeSlash,
   MagnifyingGlass,
@@ -14,7 +15,6 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { useAppServices } from '@/app/services-context';
-import { ProviderIcon } from '@/components/ProviderIcon';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import type { ConnectionStatus, ModelConfig } from '@/core/model-config';
@@ -80,6 +80,24 @@ function toFormValues(config: ModelConfig): FormValues {
   };
 }
 
+function connectionContractKey(
+  config: Pick<ModelConfig, 'provider' | 'baseUrl' | 'apiKey' | 'modelId' | 'supportsVision'>,
+): string {
+  let baseUrl = config.baseUrl.trim();
+  try {
+    baseUrl = normalizeEndpoint(baseUrl).baseUrl;
+  } catch {
+    // Keep the raw value so an invalid edit cannot inherit a previous test result.
+  }
+  return JSON.stringify([
+    config.provider,
+    baseUrl,
+    config.apiKey,
+    config.modelId.trim(),
+    config.supportsVision,
+  ]);
+}
+
 export function ModelConfigSheet() {
   const {
     configs,
@@ -93,15 +111,19 @@ export function ModelConfigSheet() {
     clearLocalData,
   } = useAppServices();
   const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus | null>(null);
+  const [testedConnectionKey, setTestedConnectionKey] = useState<string | null>(null);
+  const [testedAt, setTestedAt] = useState<string | null>(null);
   const [formMessage, setFormMessage] = useState<string | null>(null);
   const [originChanged, setOriginChanged] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ModelConfig | null>(null);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const editingConfig = configs.find((config) => config.id === editingConfigId) ?? null;
   const filteredConfigs = useMemo(
@@ -121,15 +143,30 @@ export function ModelConfigSheet() {
     formState: { errors, isDirty },
   } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: blankValues });
   const pricingEnabled = watch('pricingEnabled');
+  const [watchedProvider, watchedBaseUrl, watchedApiKey, watchedModelId, watchedSupportsVision] =
+    watch(['provider', 'baseUrl', 'apiKey', 'modelId', 'supportsVision']);
+  const currentConnectionKey = connectionContractKey({
+    provider: watchedProvider,
+    baseUrl: watchedBaseUrl,
+    apiKey: watchedApiKey,
+    modelId: watchedModelId,
+    supportsVision: watchedSupportsVision,
+  });
+  const visibleConnectionStatus =
+    testedConnectionKey === currentConnectionKey ? connectionStatus : null;
   const baseUrlRegistration = register('baseUrl');
 
   useLayoutEffect(() => {
     if (editingConfig) {
       reset(toFormValues(editingConfig));
       setConnectionStatus(editingConfig.lastConnectionStatus);
+      setTestedConnectionKey(connectionContractKey(editingConfig));
+      setTestedAt(editingConfig.lastTestedAt);
     } else {
       reset(blankValues);
       setConnectionStatus(null);
+      setTestedConnectionKey(null);
+      setTestedAt(null);
     }
     setShowKey(false);
     setOriginChanged(false);
@@ -144,7 +181,29 @@ export function ModelConfigSheet() {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeConfigSheet();
+      const modalLayers = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'));
+      if (modalLayers.at(-1) !== sheetRef.current) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeConfigSheet();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        sheetRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     closeButtonRef.current?.focus();
     document.body.style.overflow = 'hidden';
@@ -188,7 +247,19 @@ export function ModelConfigSheet() {
     setSaving(true);
     setFormMessage(null);
     try {
-      const saved = await modelConfigRepository.save(buildConfig(values, editingConfig));
+      const candidate = buildConfig(values, editingConfig);
+      let saved = await modelConfigRepository.save(candidate);
+      if (
+        connectionStatus &&
+        testedAt &&
+        testedConnectionKey === connectionContractKey(candidate)
+      ) {
+        saved = await modelConfigRepository.updateConnectionStatus(
+          saved.id,
+          connectionStatus,
+          testedAt,
+        );
+      }
       await reloadConfigs();
       openConfigSheet(saved.id);
       reset(toFormValues(saved));
@@ -202,21 +273,30 @@ export function ModelConfigSheet() {
     }
   }
 
-  async function testConnection(): Promise<void> {
-    if (!editingConfig || isDirty || editingConfig.apiKey.length === 0) return;
+  async function testConnection(values: FormValues): Promise<void> {
+    if (values.apiKey.length === 0) {
+      setFormMessage('请输入 API Key 后再测试连接');
+      return;
+    }
     setTesting(true);
     setFormMessage(null);
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 30_000);
     try {
-      const result = await adapters[editingConfig.provider].testConnection(
-        editingConfig,
+      const candidate = buildConfig(values, editingConfig);
+      const result = await adapters[candidate.provider].testConnection(
+        candidate,
         controller.signal,
       );
       const status = result.status ?? 'protocol_mismatch';
-      await modelConfigRepository.updateConnectionStatus(editingConfig.id, status);
-      await reloadConfigs();
+      const testedAtValue = new Date().toISOString();
+      if (editingConfig && !isDirty) {
+        await modelConfigRepository.updateConnectionStatus(editingConfig.id, status, testedAtValue);
+        await reloadConfigs();
+      }
       setConnectionStatus(status);
+      setTestedConnectionKey(connectionContractKey(candidate));
+      setTestedAt(testedAtValue);
       setFormMessage(connectionLabels[status]);
     } catch {
       setConnectionStatus('protocol_mismatch');
@@ -264,17 +344,21 @@ export function ModelConfigSheet() {
 
   return (
     <>
-      <div className="fixed inset-0 z-[var(--layer-overlay)] bg-slate-900/30" onClick={closeConfigSheet} />
+      <div
+        className="fixed inset-0 z-[var(--layer-overlay)] bg-slate-900/25 sm:right-[424px]"
+        onClick={closeConfigSheet}
+      />
       <aside
+        ref={sheetRef}
         aria-label="模型与 API 配置"
         aria-modal="true"
-        className="fixed inset-y-0 right-0 z-[var(--layer-sheet)] flex w-full flex-col bg-white shadow-[-12px_0_45px_rgb(28_49_82_/_0.18)] sm:w-[460px]"
+        className="fixed inset-y-0 right-0 z-[var(--layer-sheet)] flex w-full flex-col bg-white shadow-[-12px_0_45px_rgb(28_49_82_/_0.18)] sm:bottom-0 sm:top-[68px] sm:w-[424px]"
         role="dialog"
       >
-        <header className="flex items-start justify-between border-b border-line px-6 py-5">
+        <header className="flex items-start justify-between border-b border-line px-6 pb-4 pt-6">
           <div>
             <h2 className="text-xl font-semibold">模型与 API 配置</h2>
-            <p className="mt-1 text-sm text-muted">添加 OpenAI 或 Anthropic 视觉模型</p>
+            <p className="mt-2 text-sm text-muted">添加 OpenAI 或 Anthropic 视觉模型</p>
           </div>
           <button
             ref={closeButtonRef}
@@ -287,86 +371,76 @@ export function ModelConfigSheet() {
           </button>
         </header>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <div className="flex items-center justify-between gap-3">
-            <label className="font-semibold" htmlFor="config-search">
-              已配置模型
-            </label>
-            <Button
-              className="px-3 text-sm"
-              icon={<Plus size={17} />}
-              onClick={() => {
-                setFormMessage(null);
-                openConfigSheet(null);
-              }}
-            >
-              新增模型
-            </Button>
-          </div>
-          <div className="relative mt-3">
-            <MagnifyingGlass className="pointer-events-none absolute left-3 top-3.5 text-muted" size={17} />
-            <input
-              className="min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong pl-10 pr-3"
-              id="config-search"
-              placeholder="搜索名称或模型 ID"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
-          <div className="mt-3 overflow-hidden rounded-[var(--radius-control)] border border-line">
-            {filteredConfigs.map((config) => (
-              <div
-                className={`flex min-h-12 items-center gap-3 border-b border-line px-3 last:border-b-0 ${
-                  config.id === editingConfigId ? 'bg-accent-soft' : 'bg-white'
-                }`}
-                key={config.id}
-              >
+        <div className="flex-1 overflow-y-auto px-6 pb-5 pt-4">
+          <div className="flex items-stretch gap-2" aria-label="已配置模型">
+            <div className="flex min-w-0 flex-1 overflow-x-auto rounded-[var(--radius-control)] border border-line">
+              {filteredConfigs.map((config) => (
                 <button
-                  className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                  aria-label={`${config.displayName} ${config.modelId}`}
+                  aria-pressed={config.id === editingConfigId}
+                  className={`min-h-11 min-w-28 flex-1 truncate border-r border-line px-3 text-sm font-medium last:border-r-0 ${
+                    config.id === editingConfigId
+                      ? 'bg-white text-accent ring-1 ring-inset ring-accent'
+                      : 'bg-white hover:bg-surface-soft hover:text-accent'
+                  }`}
+                  key={config.id}
+                  title={`${config.displayName} · ${
+                    config.enabled
+                      ? config.lastConnectionStatus
+                        ? connectionLabels[config.lastConnectionStatus]
+                        : '未测试'
+                      : '已停用'
+                  }`}
                   type="button"
                   onClick={() => {
                     setFormMessage(null);
                     openConfigSheet(config.id);
                   }}
                 >
-                  <ProviderIcon provider={config.provider} size="small" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{config.displayName}</span>
-                    <span className="block truncate text-xs text-muted">
-                      {config.modelId} ·{' '}
-                      {config.enabled
-                        ? config.lastConnectionStatus
-                          ? connectionLabels[config.lastConnectionStatus]
-                          : '未测试'
-                        : '已停用'}
-                    </span>
-                  </span>
+                  {config.displayName}
                 </button>
-                <button
-                  aria-label={`${config.enabled ? '停用' : '启用'} ${config.displayName}`}
-                  className={`grid size-11 place-items-center rounded-[5px] hover:bg-accent-soft hover:text-accent ${
-                    config.enabled ? 'text-success' : 'text-muted'
-                  }`}
-                  title={config.enabled ? '停用配置' : '启用配置'}
-                  type="button"
-                  onClick={() => void toggleConfigEnabled(config)}
-                >
-                  <Power aria-hidden="true" size={18} />
-                </button>
-                <button
-                  aria-label={`删除 ${config.displayName}`}
-                  className="grid size-11 place-items-center rounded-[5px] text-muted hover:bg-danger-soft hover:text-danger"
-                  type="button"
-                  onClick={() => setDeleteTarget(config)}
-                >
-                  <Trash aria-hidden="true" size={18} />
-                </button>
-              </div>
-            ))}
+              ))}
+              <button
+                aria-label="新增模型"
+                className="min-h-11 min-w-28 flex-1 border-r border-line bg-white px-3 text-sm font-medium last:border-r-0 hover:bg-surface-soft hover:text-accent"
+                type="button"
+                onClick={() => {
+                  setFormMessage(null);
+                  openConfigSheet(null);
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Plus aria-hidden="true" size={17} /> 新增
+                </span>
+              </button>
+            </div>
+            {configs.length > 3 && (
+              <button
+                aria-label="搜索模型"
+                aria-pressed={searchOpen}
+                className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] border border-line-strong bg-white text-muted hover:border-accent hover:text-accent"
+                type="button"
+                onClick={() => setSearchOpen((current) => !current)}
+              >
+                <MagnifyingGlass aria-hidden="true" size={18} />
+              </button>
+            )}
           </div>
+          {searchOpen && (
+            <div className="relative mt-3">
+              <MagnifyingGlass className="pointer-events-none absolute left-3 top-3.5 text-muted" size={17} />
+              <input
+                autoFocus
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong pl-10 pr-3"
+                id="config-search"
+                placeholder="搜索名称或模型 ID"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+          )}
 
-          <form className="mt-6 space-y-4" id="model-config-form" onSubmit={handleSubmit(saveConfig)}>
-            <h3 className="font-semibold">{editingConfig ? '编辑模型' : '新增模型'}</h3>
+          <form className="mt-[18px] space-y-[18px]" id="model-config-form" onSubmit={handleSubmit(saveConfig)}>
             <label className="block text-sm font-medium">
               服务商
               <select
@@ -386,7 +460,18 @@ export function ModelConfigSheet() {
               {errors.displayName && <span className="mt-1 block text-xs text-danger">{errors.displayName.message}</span>}
             </label>
             <label className="block text-sm font-medium">
-              API Base URL
+              <span className="flex items-center justify-between gap-3">
+                <span>API Base URL</span>
+                <span className="max-w-56 truncate text-xs font-normal text-muted">
+                  Origin: {(() => {
+                    try {
+                      return normalizeEndpoint(watch('baseUrl')).origin;
+                    } catch {
+                      return '等待有效 HTTPS 地址';
+                    }
+                  })()}
+                </span>
+              </span>
               <input
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong px-3"
                 {...baseUrlRegistration}
@@ -398,15 +483,6 @@ export function ModelConfigSheet() {
               />
               {errors.baseUrl && <span className="mt-1 block text-xs text-danger">{errors.baseUrl.message}</span>}
             </label>
-            <p className="rounded-[var(--radius-control)] bg-surface-soft px-3 py-2 text-xs text-muted">
-              请求 Origin: {(() => {
-                try {
-                  return normalizeEndpoint(watch('baseUrl')).origin;
-                } catch {
-                  return '等待有效 HTTPS 地址';
-                }
-              })()}
-            </p>
             {originChanged && (
               <p className="text-xs leading-5 text-warning">Origin 已变化，旧 API Key 已清除，请重新输入并测试连接。</p>
             )}
@@ -440,52 +516,95 @@ export function ModelConfigSheet() {
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-                <input type="checkbox" {...register('supportsVision')} /> 支持图片输入
+                <input
+                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform checked:bg-accent checked:after:translate-x-4"
+                  type="checkbox"
+                  {...register('supportsVision')}
+                />
+                支持图片输入
               </label>
               <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-                <input type="checkbox" {...register('enabled')} /> 启用配置
+                <input
+                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform checked:bg-accent checked:after:translate-x-4"
+                  type="checkbox"
+                  {...register('enabled')}
+                />
+                启用配置
               </label>
             </div>
-            <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
-              <input type="checkbox" {...register('pricingEnabled')} /> 配置 Token 价格
-            </label>
-            {pricingEnabled && (
-              <div className="grid grid-cols-2 gap-3 rounded-[var(--radius-control)] border border-line bg-surface-soft p-3">
-                <label className="text-xs font-medium">
-                  输入 / 百万 Token
-                  <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" step="0.0001" type="number" {...register('inputPerMillion', { valueAsNumber: true })} />
-                </label>
-                <label className="text-xs font-medium">
-                  输出 / 百万 Token
-                  <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" step="0.0001" type="number" {...register('outputPerMillion', { valueAsNumber: true })} />
-                </label>
-                <label className="text-xs font-medium">
-                  币种
-                  <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" {...register('currency')} />
-                </label>
-                <label className="text-xs font-medium">
-                  价格版本
-                  <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" {...register('pricingVersion')} />
-                </label>
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
-                disabled={!editingConfig || isDirty || editingConfig.apiKey.length === 0 || testing}
-                onClick={() => void testConnection()}
+                aria-busy={testing}
+                disabled={saving || testing}
+                icon={testing ? <CircleNotch className="animate-spin" size={18} /> : undefined}
+                onClick={() => void handleSubmit(testConnection)()}
               >
                 {testing ? '测试中...' : '测试连接'}
               </Button>
-              {connectionStatus && (
-                <span className={connectionStatus === 'connected' ? 'inline-flex items-center gap-1.5 text-sm text-success' : 'text-sm text-warning'}>
-                  {connectionStatus === 'connected' && <CheckCircle size={18} />}
-                  {connectionLabels[connectionStatus]}
+              {visibleConnectionStatus && (
+                <span className={visibleConnectionStatus === 'connected' ? 'inline-flex items-center gap-1.5 text-sm text-success' : 'text-sm text-warning'}>
+                  {visibleConnectionStatus === 'connected' && <CheckCircle size={18} />}
+                  {connectionLabels[visibleConnectionStatus]}
                 </span>
               )}
+              {editingConfig && (
+                <div className="ml-auto flex items-center gap-1">
+                  <button
+                    aria-label={`${editingConfig.enabled ? '停用' : '启用'} ${editingConfig.displayName}`}
+                    className={`grid size-11 place-items-center rounded-[5px] hover:bg-accent-soft hover:text-accent ${
+                      editingConfig.enabled ? 'text-success' : 'text-muted'
+                    }`}
+                    title={editingConfig.enabled ? '停用配置' : '启用配置'}
+                    type="button"
+                    onClick={() => void toggleConfigEnabled(editingConfig)}
+                  >
+                    <Power aria-hidden="true" size={18} />
+                  </button>
+                  <button
+                    aria-label={`删除 ${editingConfig.displayName}`}
+                    className="grid size-11 place-items-center rounded-[5px] text-muted hover:bg-danger-soft hover:text-danger"
+                    type="button"
+                    onClick={() => setDeleteTarget(editingConfig)}
+                  >
+                    <Trash aria-hidden="true" size={18} />
+                  </button>
+                </div>
+              )}
             </div>
-            {isDirty && editingConfig && <p className="text-xs text-muted">保存当前修改后才能测试连接。</p>}
+            {isDirty && editingConfig && <p className="text-xs text-muted">可以先测试当前填写内容，保存后配置才会用于正式识别。</p>}
             {formMessage && <p className="text-sm text-muted" role="status">{formMessage}</p>}
+
+            <details className="rounded-[var(--radius-control)] border border-[#bdd1f6] bg-accent-soft">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium">
+                Token 价格（可选）
+                <span className="text-xs font-normal text-muted">{pricingEnabled ? '已启用' : '未配置'}</span>
+              </summary>
+              <div className="border-t border-line p-3">
+                <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" {...register('pricingEnabled')} /> 配置 Token 价格
+                </label>
+                {pricingEnabled && (
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <label className="text-xs font-medium">
+                      输入 / 百万 Token
+                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" step="0.0001" type="number" {...register('inputPerMillion', { valueAsNumber: true })} />
+                    </label>
+                    <label className="text-xs font-medium">
+                      输出 / 百万 Token
+                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" step="0.0001" type="number" {...register('outputPerMillion', { valueAsNumber: true })} />
+                    </label>
+                    <label className="text-xs font-medium">
+                      币种
+                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" {...register('currency')} />
+                    </label>
+                    <label className="text-xs font-medium">
+                      价格版本
+                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" {...register('pricingVersion')} />
+                    </label>
+                  </div>
+                )}
+              </div>
+            </details>
           </form>
 
           <div className="mt-8 border-t border-line pt-5">
@@ -496,9 +615,9 @@ export function ModelConfigSheet() {
           </div>
         </div>
 
-        <footer className="grid grid-cols-2 gap-3 border-t border-line px-6 py-4">
-          <Button onClick={closeConfigSheet}>取消</Button>
-          <Button disabled={saving} form="model-config-form" type="submit" variant="primary">
+        <footer className="grid grid-cols-2 gap-3 border-t border-line px-6 py-4 sm:pb-8 sm:pt-[18px]">
+          <Button className="sm:min-h-[50px]" onClick={closeConfigSheet}>取消</Button>
+          <Button className="sm:min-h-[50px]" disabled={saving} form="model-config-form" type="submit" variant="primary">
             {saving ? '保存中...' : '保存配置'}
           </Button>
         </footer>

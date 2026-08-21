@@ -188,7 +188,7 @@ export function ArenaPage() {
 
   return (
     <main className="mx-auto max-w-[1536px] px-4 py-6 sm:px-6">
-      <section className="grid gap-4 lg:grid-cols-[minmax(310px,0.95fr)_minmax(0,2fr)]">
+      <section className="grid gap-4 lg:grid-cols-[minmax(310px,0.95fr)_minmax(0,2fr)] xl:grid-cols-[477px_minmax(0,1fr)] xl:gap-[18px]">
         <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
           <h1 className="text-xl font-semibold">上传图片</h1>
           <input
@@ -233,7 +233,7 @@ export function ArenaPage() {
                       icon={<Repeat size={18} />}
                       onClick={() => fileInputRef.current?.click()}
                     >
-                      <span className="hidden sm:inline">更换</span>
+                      <span className="hidden sm:inline lg:hidden xl:inline">更换</span>
                     </Button>
                     <Button
                       aria-label="移除图片"
@@ -242,7 +242,7 @@ export function ArenaPage() {
                       variant="danger"
                       onClick={removeFile}
                     >
-                      <span className="hidden sm:inline">移除</span>
+                      <span className="hidden sm:inline lg:hidden xl:inline">移除</span>
                     </Button>
                   </div>
                 </div>
@@ -270,10 +270,10 @@ export function ArenaPage() {
             <label className="text-sm font-semibold" htmlFor="model-picker">
               选择模型
             </label>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               {selectedConfigs.map((config) => (
                 <span
-                  className="inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-2.5"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-2.5"
                   key={config.id}
                 >
                   <ProviderIcon provider={config.provider} size="small" />
@@ -289,7 +289,7 @@ export function ArenaPage() {
                 </span>
               ))}
               <details className="relative" id="model-picker">
-                <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-4 font-medium hover:border-accent hover:text-accent">
+                <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-4 font-medium hover:border-accent hover:text-accent">
                   <Plus aria-hidden="true" size={18} /> 添加模型
                 </summary>
                 <div className="absolute left-0 z-10 mt-2 w-72 rounded-[var(--radius-card)] border border-line bg-white p-2 shadow-[0_12px_35px_rgb(39_74_126_/_0.17)]">
@@ -327,42 +327,40 @@ export function ArenaPage() {
             {configsError && <p className="mt-2 text-sm text-danger">{configsError}</p>}
           </div>
 
-          <div className="mt-5 grid gap-4 md:grid-cols-[230px_minmax(0,1fr)]">
-            <div>
-              <label className="text-sm font-semibold" htmlFor="prompt-preset">
-                提示词预设
-              </label>
-              <select
-                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong bg-white px-3"
-                id="prompt-preset"
-                value={presetId}
-                onChange={(event) => handlePresetChange(event.target.value as PromptPresetId)}
-              >
-                {promptPresets.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
-              <p className="mt-2 text-xs leading-5 text-muted">
-                {getPromptPreset(presetId).description}。预设内容可继续编辑。
-              </p>
-            </div>
-            <div>
+          <div className="mt-[10px]">
+            <div className="flex flex-wrap items-end justify-between gap-2">
               <label className="text-sm font-semibold" htmlFor="recognition-prompt">
                 统一识别指令
               </label>
-              <textarea
-                className="mt-2 min-h-32 w-full resize-y rounded-[var(--radius-control)] border border-line-strong bg-white px-4 py-3 leading-6 placeholder:text-slate-400"
-                id="recognition-prompt"
-                maxLength={4000}
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-              />
+              <label className="flex items-center gap-2 text-xs font-medium text-muted">
+                提示词预设
+                <select
+                  className="min-h-9 rounded-[var(--radius-control)] border border-line-strong bg-white px-3 text-sm text-ink"
+                  id="prompt-preset"
+                  value={presetId}
+                  onChange={(event) => handlePresetChange(event.target.value as PromptPresetId)}
+                >
+                  {promptPresets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
+            <textarea
+              className="mt-2 min-h-24 w-full resize-y rounded-[var(--radius-control)] border border-line-strong bg-white px-4 py-3 leading-6 placeholder:text-slate-400"
+              id="recognition-prompt"
+              maxLength={4000}
+              value={prompt}
+              onChange={(event) => setPrompt(event.target.value)}
+            />
+            <p className="sr-only">
+              {getPromptPreset(presetId).description}；预设内容可继续编辑。
+            </p>
           </div>
 
-          <div className="mt-5 flex flex-col justify-between gap-3 border-t border-line pt-4 sm:flex-row sm:items-center">
+          <div className="mt-2 flex flex-col justify-between gap-3 border-t border-line pt-2 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm text-muted">{readinessMessage}</p>
               {runError && <p className="mt-1 text-sm text-danger">{runError}</p>}
@@ -382,9 +380,8 @@ export function ArenaPage() {
                 </Button>
               )}
               <Button
-                className="min-w-36"
+                className="min-h-12 min-w-36"
                 disabled={!canRun}
-                icon={<UploadSimple size={20} />}
                 variant="primary"
                 onClick={() => void startRun()}
               >
@@ -395,7 +392,7 @@ export function ArenaPage() {
         </div>
       </section>
 
-      <section className="mt-5" aria-labelledby="result-heading">
+      <section className="mt-[15px]" aria-labelledby="result-heading">
         <p aria-atomic="true" aria-live="polite" className="sr-only">
           {arenaState.running
             ? `${arenaState.order.filter((id) => {
@@ -410,13 +407,19 @@ export function ArenaPage() {
           <h2 className="text-xl font-semibold" id="result-heading">
             识别结果
           </h2>
-          {arenaState.order.length > 0 && (
-            <span className="inline-flex items-center gap-1.5 text-sm text-success">
-              <CheckCircle aria-hidden="true" size={17} />
-              {arenaState.order.filter((id) => arenaState.results[id]?.status === 'succeeded').length} /{' '}
-              {arenaState.order.length} 个模型已完成
-            </span>
-          )}
+          {arenaState.order.length > 0 && (() => {
+            const succeededCount = arenaState.order.filter(
+              (id) => arenaState.results[id]?.status === 'succeeded',
+            ).length;
+            return (
+              <span className="inline-flex items-center gap-1.5 text-sm text-success">
+                <CheckCircle aria-hidden="true" size={17} />
+                {succeededCount === arenaState.order.length
+                  ? `${succeededCount} 个模型均已完成`
+                  : `${succeededCount} / ${arenaState.order.length} 个模型已完成`}
+              </span>
+            );
+          })()}
         </div>
         {arenaState.order.length === 0 ? (
           <div className="grid min-h-48 place-items-center rounded-[var(--radius-card)] border border-dashed border-line-strong bg-white px-6 text-center shadow-[var(--shadow-card)]">

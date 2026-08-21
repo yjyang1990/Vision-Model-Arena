@@ -32,9 +32,31 @@ describe('application UI', () => {
     const prompt = await screen.findByLabelText('统一识别指令');
     await user.clear(prompt);
     await user.type(prompt, '我自己编辑的内容');
-    await user.selectOptions(screen.getByLabelText('提示词预设'), 'ocr');
+    const preset = screen.getByLabelText('提示词预设');
+    await user.selectOptions(preset, 'ocr');
     expect(screen.getByRole('alertdialog', { name: '覆盖当前提示词？' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: '覆盖提示词' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: '取消' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: '覆盖提示词' }));
     expect(prompt).toHaveValue(getPromptPreset('ocr').prompt);
+    expect(preset).toHaveFocus();
+  });
+
+  it('allows testing a complete draft configuration before saving it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /模型接入/ }));
+    await user.click(screen.getByRole('button', { name: '新增模型' }));
+    await user.type(screen.getByLabelText('显示名称'), 'Draft model');
+    await user.clear(screen.getByLabelText(/API Base URL/));
+    await user.type(screen.getByLabelText(/API Base URL/), 'https://example.com/v1');
+    await user.type(screen.getByLabelText('API Key'), 'draft-key');
+    await user.type(screen.getByLabelText('模型 ID'), 'draft-model');
+
+    expect(screen.getByRole('button', { name: '测试连接' })).toBeEnabled();
   });
 });

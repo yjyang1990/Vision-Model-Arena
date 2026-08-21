@@ -13,7 +13,7 @@ const labels: Record<ModelResultStatus, string> = {
   queued: '排队中',
   connecting: '连接中',
   streaming: '生成中',
-  succeeded: '已完成',
+  succeeded: '完成',
   failed: '失败',
   timed_out: '已超时',
   cancelled: '已取消',
