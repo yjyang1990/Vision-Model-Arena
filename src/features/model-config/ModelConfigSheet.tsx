@@ -345,14 +345,14 @@ export function ModelConfigSheet() {
   return (
     <>
       <div
-        className="fixed inset-0 z-[var(--layer-overlay)] bg-slate-900/25 sm:right-[424px]"
+        className="fixed inset-0 z-[var(--layer-overlay)] bg-[#151722]/20 backdrop-blur-[1px] sm:right-[424px]"
         onClick={closeConfigSheet}
       />
       <aside
         ref={sheetRef}
         aria-label="模型与 API 配置"
         aria-modal="true"
-        className="fixed inset-y-0 right-0 z-[var(--layer-sheet)] flex w-full flex-col bg-white shadow-[-12px_0_45px_rgb(28_49_82_/_0.18)] sm:bottom-0 sm:top-[68px] sm:w-[424px]"
+        className="fixed inset-y-0 right-0 z-[var(--layer-sheet)] flex w-full flex-col overflow-hidden bg-white shadow-[var(--shadow-float)] sm:bottom-0 sm:top-[68px] sm:w-[424px] sm:rounded-l-[24px]"
         role="dialog"
       >
         <header className="flex items-start justify-between border-b border-line px-6 pb-4 pt-6">
@@ -363,7 +363,7 @@ export function ModelConfigSheet() {
           <button
             ref={closeButtonRef}
             aria-label="关闭模型配置"
-            className="grid size-11 place-items-center rounded-[var(--radius-control)] hover:bg-accent-soft hover:text-accent"
+            className="grid size-11 place-items-center rounded-full hover:bg-surface-soft hover:text-accent"
             type="button"
             onClick={closeConfigSheet}
           >
@@ -373,15 +373,15 @@ export function ModelConfigSheet() {
 
         <div className="flex-1 overflow-y-auto px-6 pb-5 pt-4">
           <div className="flex items-stretch gap-2" aria-label="已配置模型">
-            <div className="flex min-w-0 flex-1 overflow-x-auto rounded-[var(--radius-control)] border border-line">
+            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-[14px] bg-surface-soft p-1">
               {filteredConfigs.map((config) => (
                 <button
                   aria-label={`${config.displayName} ${config.modelId}`}
                   aria-pressed={config.id === editingConfigId}
-                  className={`min-h-11 min-w-28 flex-1 truncate border-r border-line px-3 text-sm font-medium last:border-r-0 ${
+                  className={`min-h-11 min-w-28 flex-1 truncate rounded-[10px] px-3 text-sm font-medium transition-colors ${
                     config.id === editingConfigId
-                      ? 'bg-white text-accent ring-1 ring-inset ring-accent'
-                      : 'bg-white hover:bg-surface-soft hover:text-accent'
+                      ? 'bg-white text-accent shadow-[var(--shadow-card)]'
+                      : 'hover:bg-white/70 hover:text-accent'
                   }`}
                   key={config.id}
                   title={`${config.displayName} · ${
@@ -402,7 +402,7 @@ export function ModelConfigSheet() {
               ))}
               <button
                 aria-label="新增模型"
-                className="min-h-11 min-w-28 flex-1 border-r border-line bg-white px-3 text-sm font-medium last:border-r-0 hover:bg-surface-soft hover:text-accent"
+                className="min-h-11 min-w-28 flex-1 rounded-[10px] px-3 text-sm font-medium transition-colors hover:bg-white/70 hover:text-accent"
                 type="button"
                 onClick={() => {
                   setFormMessage(null);
@@ -418,7 +418,7 @@ export function ModelConfigSheet() {
               <button
                 aria-label="搜索模型"
                 aria-pressed={searchOpen}
-                className="grid size-11 shrink-0 place-items-center rounded-[var(--radius-control)] border border-line-strong bg-white text-muted hover:border-accent hover:text-accent"
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface-soft text-muted hover:border-accent hover:text-accent"
                 type="button"
                 onClick={() => setSearchOpen((current) => !current)}
               >
@@ -431,7 +431,7 @@ export function ModelConfigSheet() {
               <MagnifyingGlass className="pointer-events-none absolute left-3 top-3.5 text-muted" size={17} />
               <input
                 autoFocus
-                className="min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong pl-10 pr-3"
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft pl-10 pr-3"
                 id="config-search"
                 placeholder="搜索名称或模型 ID"
                 value={search}
@@ -444,7 +444,7 @@ export function ModelConfigSheet() {
             <label className="block text-sm font-medium">
               服务商
               <select
-                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong bg-white px-3"
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
                 {...register('provider')}
               >
                 <option value="openai">OpenAI</option>
@@ -454,7 +454,7 @@ export function ModelConfigSheet() {
             <label className="block text-sm font-medium">
               显示名称
               <input
-                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong px-3"
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
                 {...register('displayName')}
               />
               {errors.displayName && <span className="mt-1 block text-xs text-danger">{errors.displayName.message}</span>}
@@ -473,7 +473,7 @@ export function ModelConfigSheet() {
                 </span>
               </span>
               <input
-                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong px-3"
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
                 {...baseUrlRegistration}
                 inputMode="url"
                 onBlur={(event) => {
@@ -491,7 +491,7 @@ export function ModelConfigSheet() {
               <span className="relative mt-2 block">
                 <input
                   autoComplete="off"
-                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong px-3 pr-12"
+                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3 pr-12"
                   id="model-api-key"
                   type={showKey ? 'text' : 'password'}
                   {...register('apiKey')}
@@ -509,7 +509,7 @@ export function ModelConfigSheet() {
             <label className="block text-sm font-medium">
               模型 ID
               <input
-                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-line-strong px-3"
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
                 {...register('modelId')}
               />
               {errors.modelId && <span className="mt-1 block text-xs text-danger">{errors.modelId.message}</span>}
@@ -551,7 +551,7 @@ export function ModelConfigSheet() {
                 <div className="ml-auto flex items-center gap-1">
                   <button
                     aria-label={`${editingConfig.enabled ? '停用' : '启用'} ${editingConfig.displayName}`}
-                    className={`grid size-11 place-items-center rounded-[5px] hover:bg-accent-soft hover:text-accent ${
+                    className={`grid size-11 place-items-center rounded-full hover:bg-accent-soft hover:text-accent ${
                       editingConfig.enabled ? 'text-success' : 'text-muted'
                     }`}
                     title={editingConfig.enabled ? '停用配置' : '启用配置'}
@@ -562,7 +562,7 @@ export function ModelConfigSheet() {
                   </button>
                   <button
                     aria-label={`删除 ${editingConfig.displayName}`}
-                    className="grid size-11 place-items-center rounded-[5px] text-muted hover:bg-danger-soft hover:text-danger"
+                    className="grid size-11 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger"
                     type="button"
                     onClick={() => setDeleteTarget(editingConfig)}
                   >
@@ -574,7 +574,7 @@ export function ModelConfigSheet() {
             {isDirty && editingConfig && <p className="text-xs text-muted">可以先测试当前填写内容，保存后配置才会用于正式识别。</p>}
             {formMessage && <p className="text-sm text-muted" role="status">{formMessage}</p>}
 
-            <details className="rounded-[var(--radius-control)] border border-[#bdd1f6] bg-accent-soft">
+            <details className="rounded-[14px] bg-surface-soft">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium">
                 Token 价格（可选）
                 <span className="text-xs font-normal text-muted">{pricingEnabled ? '已启用' : '未配置'}</span>
@@ -587,19 +587,19 @@ export function ModelConfigSheet() {
                   <div className="mt-3 grid grid-cols-2 gap-3">
                     <label className="text-xs font-medium">
                       输入 / 百万 Token
-                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" step="0.0001" type="number" {...register('inputPerMillion', { valueAsNumber: true })} />
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" step="0.0001" type="number" {...register('inputPerMillion', { valueAsNumber: true })} />
                     </label>
                     <label className="text-xs font-medium">
                       输出 / 百万 Token
-                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" step="0.0001" type="number" {...register('outputPerMillion', { valueAsNumber: true })} />
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" step="0.0001" type="number" {...register('outputPerMillion', { valueAsNumber: true })} />
                     </label>
                     <label className="text-xs font-medium">
                       币种
-                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" {...register('currency')} />
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" {...register('currency')} />
                     </label>
                     <label className="text-xs font-medium">
                       价格版本
-                      <input className="mt-1 min-h-11 w-full rounded-[5px] border border-line-strong px-2" {...register('pricingVersion')} />
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" {...register('pricingVersion')} />
                     </label>
                   </div>
                 )}

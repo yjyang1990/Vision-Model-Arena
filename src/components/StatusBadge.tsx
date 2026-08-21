@@ -36,12 +36,12 @@ export function StatusBadge({ status }: { status: ModelResultStatus }) {
     <span
       className={
         success
-          ? 'inline-flex items-center gap-1 rounded-[5px] bg-success-soft px-2 py-1 text-xs font-medium text-success'
+          ? 'inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-medium text-success'
           : running
-            ? 'inline-flex items-center gap-1 rounded-[5px] bg-accent-soft px-2 py-1 text-xs font-medium text-accent'
+            ? 'inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-medium text-accent'
             : warning
-              ? 'inline-flex items-center gap-1 rounded-[5px] bg-warning-soft px-2 py-1 text-xs font-medium text-warning'
-              : 'inline-flex items-center gap-1 rounded-[5px] bg-danger-soft px-2 py-1 text-xs font-medium text-danger'
+              ? 'inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-2.5 py-1 text-xs font-medium text-warning'
+              : 'inline-flex items-center gap-1.5 rounded-full bg-danger-soft px-2.5 py-1 text-xs font-medium text-danger'
       }
     >
       <Icon aria-hidden="true" className={running ? 'motion-safe:animate-spin' : ''} size={15} />

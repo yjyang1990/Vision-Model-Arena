@@ -24,10 +24,44 @@ export function ResultCard({ result, onRetry }: ResultCardProps) {
 - The approved visual sources are the task's `arena-main.png` and `arena-api-config.png`.
 - Preserve the light blue/white tool aesthetic, 68px header, upload/config desktop split, stable
   result-card order, and right-side configuration sheet.
+- Use `https://qwen.ai/home` as a visual-language reference only: white canvas, `#f7f8fc`-class soft
+  surfaces, saturated blue primary actions, 12-24px radii, weak borders, and near-zero card
+  elevation. Do not copy Qwen branding, marketing layout, assets, or product copy.
 - Use semantic tokens from `src/styles/index.css`; do not introduce a second token system.
 - The product has no avatar, account menu, sign-in, local-mode badge, or API-key trust warning.
 - Use responsive behavior to preserve the hierarchy, not to redesign it. Verify 375, 768, 1024,
   1440, and 1536x1024 viewports.
+
+### Convention: Tailwind Is the Global Styling Pipeline
+
+**What**: Tailwind CSS v4 is loaded once from `src/styles/index.css`. Define reusable visual values
+in `:root`, expose them through `@theme inline`, and consume them with Tailwind utility classes in
+components.
+
+**Why**: A single CSS-first theme keeps shared components, feature pages, focus behavior, and the
+static Vercel build visually consistent without a second runtime styling system.
+
+```css
+/* src/styles/index.css */
+@import 'tailwindcss';
+
+:root {
+  --surface-soft: #f7f8fc;
+  --radius-card: 20px;
+}
+
+@theme inline {
+  --color-surface-soft: var(--surface-soft);
+}
+```
+
+```tsx
+// Component styles consume the shared contract through Tailwind.
+<section className="rounded-[var(--radius-card)] bg-surface-soft" />
+```
+
+Do not add CSS Modules, CSS-in-JS, inline style objects, or another global CSS entry for product
+styling.
 
 ## Accessibility
 

@@ -9,16 +9,16 @@ export function AppShell() {
   const { configs, openConfigSheet } = useAppServices();
   return (
     <div className="min-h-dvh bg-app text-ink">
-      <header className="sticky top-0 z-[var(--layer-header)] h-[68px] border-b border-line bg-white/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-[var(--layer-header)] h-[68px] border-b border-line bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-full max-w-[1536px] items-center justify-between gap-4 px-4 sm:px-[27px]">
-          <NavLink className="flex min-w-0 items-center gap-4" to="/" aria-label="视觉模型竞技场首页">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-white">
-              <Aperture aria-hidden="true" size={27} weight="regular" />
+          <NavLink className="flex min-h-11 min-w-0 items-center gap-3" to="/" aria-label="视觉模型竞技场首页">
+            <span className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-accent text-white">
+              <Aperture aria-hidden="true" size={26} weight="regular" />
             </span>
-            <span className="truncate text-xl font-bold tracking-[-0.025em] sm:text-[26px]">
+            <span className="truncate text-xl font-bold tracking-[-0.035em] sm:text-[25px]">
               视觉模型竞技场
             </span>
-            <span className="ml-3 hidden rounded-[5px] border border-[#bdd1f6] bg-accent-soft px-3 py-1.5 text-sm font-medium text-accent sm:inline-flex">
+            <span className="ml-2 hidden rounded-full bg-surface-soft px-3 py-1.5 text-sm font-medium text-muted sm:inline-flex">
               单图对比
             </span>
           </NavLink>
@@ -26,7 +26,7 @@ export function AppShell() {
             <NavLink
               className={({ isActive }) =>
                 cn(
-                  'inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] px-3 font-medium hover:bg-accent-soft hover:text-accent',
+                  'inline-flex min-h-11 items-center gap-2 rounded-full px-4 font-medium transition-colors hover:bg-surface-soft hover:text-accent',
                   isActive && 'bg-accent-soft text-accent',
                 )
               }

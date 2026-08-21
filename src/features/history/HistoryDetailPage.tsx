@@ -40,7 +40,7 @@ export function HistoryDetailPage() {
   }
 
   return (
-    <main className="mx-auto max-w-[1536px] px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-[1536px] px-4 py-8 sm:px-6 sm:py-10">
       <Link className="inline-flex min-h-11 items-center gap-2 font-medium text-accent hover:underline" to="/history">
         <ArrowLeft size={19} /> 返回历史记录
       </Link>
@@ -54,7 +54,7 @@ export function HistoryDetailPage() {
             <ImageSquare size={19} /> 原图未保留，刷新后不能重试
           </p>
         </div>
-        <div className="mt-4 rounded-[var(--radius-control)] bg-surface-soft p-4">
+        <div className="mt-5 rounded-[16px] bg-surface-soft p-4">
           <p className="text-xs font-medium text-muted">运行提示词</p>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-6">{detail.run.prompt}</p>
         </div>
@@ -70,7 +70,7 @@ export function HistoryDetailPage() {
                 <p className="text-xs text-muted">{result.status}</p>
               </div>
             </header>
-            <dl className="grid grid-cols-3 border-b border-line bg-surface-soft py-3 text-center text-xs">
+            <dl className="mx-4 mt-3 grid grid-cols-3 rounded-[14px] bg-surface-soft py-3 text-center text-xs">
               <div><dt className="text-muted">首响应</dt><dd className="mt-1 text-sm font-medium">{formatDuration(result.ttftMs)}</dd></div>
               <div><dt className="text-muted">总耗时</dt><dd className="mt-1 text-sm font-medium">{formatDuration(result.totalMs)}</dd></div>
               <div><dt className="text-muted">费用</dt><dd className="mt-1 text-sm font-medium">{formatCost(result.cost)}</dd></div>

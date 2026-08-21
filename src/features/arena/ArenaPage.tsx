@@ -187,9 +187,9 @@ export function ArenaPage() {
   })();
 
   return (
-    <main className="mx-auto max-w-[1536px] px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-[1536px] px-4 py-7 sm:px-6 sm:py-8">
       <section className="grid gap-4 lg:grid-cols-[minmax(310px,0.95fr)_minmax(0,2fr)] xl:grid-cols-[477px_minmax(0,1fr)] xl:gap-[18px]">
-        <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+        <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h1 className="text-xl font-semibold">上传图片</h1>
           <input
             ref={fileInputRef}
@@ -199,26 +199,28 @@ export function ArenaPage() {
             onChange={handleFileInput}
           />
           <div
-            className="mt-4 flex min-h-[290px] flex-col rounded-[var(--radius-card)] border border-dashed border-[#73a4ff] bg-[#fbfdff] p-2"
+            className="mt-4 flex h-[290px] flex-col rounded-[18px] border border-dashed border-line-strong bg-surface-soft p-3"
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleDrop}
           >
             {previewUrl && file ? (
               <>
-                <img
-                  alt="待比较图片预览"
-                  className="min-h-0 flex-1 rounded-[5px] bg-surface-soft object-contain"
-                  src={previewUrl}
-                  onError={() => {
-                    setImageReady(false);
-                    setImageError('图片无法解码，请选择有效图片');
-                  }}
-                  onLoad={() => {
-                    setImageReady(true);
-                    setImageError(null);
-                  }}
-                />
-                <div className="flex items-center justify-between gap-3 px-2 pt-3">
+                <div className="min-h-0 flex-1 overflow-hidden rounded-[14px] bg-white">
+                  <img
+                    alt="待比较图片预览"
+                    className="h-full w-full object-contain"
+                    src={previewUrl}
+                    onError={() => {
+                      setImageReady(false);
+                      setImageError('图片无法解码，请选择有效图片');
+                    }}
+                    onLoad={() => {
+                      setImageReady(true);
+                      setImageError(null);
+                    }}
+                  />
+                </div>
+                <div className="flex shrink-0 items-center justify-between gap-3 px-2 pt-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <ImageSquare aria-hidden="true" className="shrink-0 text-accent" size={30} />
                     <div className="min-w-0">
@@ -249,7 +251,7 @@ export function ArenaPage() {
               </>
             ) : (
               <button
-                className="flex flex-1 flex-col items-center justify-center gap-3 rounded-[5px] text-center text-muted hover:bg-accent-soft"
+                className="flex flex-1 flex-col items-center justify-center gap-3 rounded-[14px] text-center text-muted transition-colors hover:bg-accent-soft"
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
               >
@@ -264,7 +266,7 @@ export function ArenaPage() {
           {imageError && <p className="mt-2 text-sm text-danger">{imageError}</p>}
         </div>
 
-        <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+        <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h2 className="text-xl font-semibold">识别配置</h2>
           <div className="mt-4">
             <label className="text-sm font-semibold" htmlFor="model-picker">
@@ -273,14 +275,14 @@ export function ArenaPage() {
             <div className="mt-3 flex flex-wrap gap-2">
               {selectedConfigs.map((config) => (
                 <span
-                  className="inline-flex min-h-12 items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-2.5"
+                  className="inline-flex min-h-12 items-center gap-2 rounded-full border border-line bg-surface-soft px-2.5"
                   key={config.id}
                 >
                   <ProviderIcon provider={config.provider} size="small" />
                   <span className="max-w-48 truncate text-sm font-medium">{config.displayName}</span>
                   <button
                     aria-label={`移除 ${config.displayName}`}
-                    className="grid size-11 place-items-center rounded-[4px] hover:bg-accent-soft hover:text-accent"
+                    className="grid size-11 place-items-center rounded-full hover:bg-accent-soft hover:text-accent"
                     type="button"
                     onClick={() => setSelectedIds((current) => current.filter((id) => id !== config.id))}
                   >
@@ -289,13 +291,13 @@ export function ArenaPage() {
                 </span>
               ))}
               <details className="relative" id="model-picker">
-                <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-white px-4 font-medium hover:border-accent hover:text-accent">
+                <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-full border border-line-strong bg-white px-5 font-medium transition-colors hover:border-accent hover:text-accent">
                   <Plus aria-hidden="true" size={18} /> 添加模型
                 </summary>
-                <div className="absolute left-0 z-10 mt-2 w-72 rounded-[var(--radius-card)] border border-line bg-white p-2 shadow-[0_12px_35px_rgb(39_74_126_/_0.17)]">
+                <div className="absolute left-0 z-10 mt-2 w-72 rounded-[18px] border border-line bg-white p-2 shadow-[var(--shadow-float)]">
                   {configs.map((config) => (
                     <label
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[5px] px-2 hover:bg-accent-soft"
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-2 hover:bg-accent-soft"
                       key={config.id}
                     >
                       <input
@@ -327,7 +329,7 @@ export function ArenaPage() {
             {configsError && <p className="mt-2 text-sm text-danger">{configsError}</p>}
           </div>
 
-          <div className="mt-[10px]">
+          <div className="mt-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <label className="text-sm font-semibold" htmlFor="recognition-prompt">
                 统一识别指令
@@ -335,7 +337,7 @@ export function ArenaPage() {
               <label className="flex items-center gap-2 text-xs font-medium text-muted">
                 提示词预设
                 <select
-                  className="min-h-9 rounded-[var(--radius-control)] border border-line-strong bg-white px-3 text-sm text-ink"
+                  className="min-h-11 rounded-full border border-line bg-surface-soft px-4 text-sm text-ink"
                   id="prompt-preset"
                   value={presetId}
                   onChange={(event) => handlePresetChange(event.target.value as PromptPresetId)}
@@ -349,7 +351,7 @@ export function ArenaPage() {
               </label>
             </div>
             <textarea
-              className="mt-2 min-h-24 w-full resize-y rounded-[var(--radius-control)] border border-line-strong bg-white px-4 py-3 leading-6 placeholder:text-slate-400"
+              className="mt-2 min-h-28 w-full resize-y rounded-[20px] border border-transparent bg-surface-soft px-4 py-3.5 leading-6 placeholder:text-slate-400"
               id="recognition-prompt"
               maxLength={4000}
               value={prompt}
@@ -360,7 +362,7 @@ export function ArenaPage() {
             </p>
           </div>
 
-          <div className="mt-2 flex flex-col justify-between gap-3 border-t border-line pt-2 sm:flex-row sm:items-center">
+          <div className="mt-3 flex flex-col justify-between gap-3 border-t border-line pt-3 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm text-muted">{readinessMessage}</p>
               {runError && <p className="mt-1 text-sm text-danger">{runError}</p>}
@@ -392,7 +394,7 @@ export function ArenaPage() {
         </div>
       </section>
 
-      <section className="mt-[15px]" aria-labelledby="result-heading">
+      <section className="mt-6" aria-labelledby="result-heading">
         <p aria-atomic="true" aria-live="polite" className="sr-only">
           {arenaState.running
             ? `${arenaState.order.filter((id) => {
@@ -422,7 +424,7 @@ export function ArenaPage() {
           })()}
         </div>
         {arenaState.order.length === 0 ? (
-          <div className="grid min-h-48 place-items-center rounded-[var(--radius-card)] border border-dashed border-line-strong bg-white px-6 text-center shadow-[var(--shadow-card)]">
+          <div className="grid min-h-52 place-items-center rounded-[var(--radius-card)] bg-surface-soft px-6 text-center">
             <div>
               <ImageSquare aria-hidden="true" className="mx-auto text-accent" size={34} />
               <p className="mt-3 font-medium">运行后将在这里并排展示模型结果</p>

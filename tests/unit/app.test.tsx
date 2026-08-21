@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -58,5 +58,29 @@ describe('application UI', () => {
     await user.type(screen.getByLabelText('模型 ID'), 'draft-model');
 
     expect(screen.getByRole('button', { name: '测试连接' })).toBeEnabled();
+  });
+
+  it('keeps uploaded images inside a fixed non-cropping preview window', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: '上传图片' });
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(fileInput).not.toBeNull();
+
+    const signature = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const imageFile = new File([signature], 'portrait.png', { type: 'image/png' });
+    Object.defineProperty(imageFile, 'slice', {
+      configurable: true,
+      value: vi.fn(() => ({
+        arrayBuffer: vi.fn(() => Promise.resolve(signature.buffer)),
+      })),
+    });
+    await user.upload(fileInput!, imageFile);
+
+    const preview = await screen.findByAltText('待比较图片预览');
+    expect(preview).toHaveClass('h-full', 'w-full', 'object-contain');
+    expect(preview.parentElement).toHaveClass('min-h-0', 'flex-1', 'overflow-hidden');
+    expect(preview.parentElement?.parentElement).toHaveClass('h-[290px]');
+    fireEvent.load(preview);
   });
 });

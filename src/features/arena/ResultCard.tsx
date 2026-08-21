@@ -43,7 +43,7 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
           {!running && !canRetry && (
             <button
               aria-label="复制原文"
-              className="relative grid size-9 shrink-0 place-items-center rounded-[var(--radius-control)] text-muted transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-accent-soft hover:text-accent"
+              className="relative grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-accent-soft hover:text-accent"
               title="复制原文"
               type="button"
               onClick={() => void navigator.clipboard.writeText(result.text)}
@@ -55,7 +55,7 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
         </div>
       </header>
 
-      <dl className="mx-4 mt-3 grid grid-cols-3 rounded-[var(--radius-control)] border border-line bg-surface-soft py-2 text-center">
+      <dl className="mx-4 mt-3 grid grid-cols-3 rounded-[14px] bg-surface-soft py-2.5 text-center">
         <div className="border-r border-line px-2">
           <dt className="text-xs text-muted">首响应</dt>
           <dd className="mt-1 font-medium tabular-nums">{formatDuration(result.ttftMs)}</dd>
@@ -79,7 +79,7 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
           </span>
         </div>
         {result.error ? (
-          <div className="rounded-[var(--radius-control)] border border-[#f0b6b6] bg-danger-soft p-3 text-sm leading-6 text-danger">
+          <div className="rounded-[14px] border border-[#f1c2c6] bg-danger-soft p-3 text-sm leading-6 text-danger">
             <p className="font-medium">{result.error.code}</p>
             <p>{result.error.message}</p>
             {result.error.httpStatus !== null && <p>HTTP {result.error.httpStatus}</p>}

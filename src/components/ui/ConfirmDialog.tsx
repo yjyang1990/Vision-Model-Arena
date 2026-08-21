@@ -68,17 +68,19 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/35 px-4" role="presentation">
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-[#151722]/25 px-4 backdrop-blur-[2px]" role="presentation">
       <section
         ref={dialogRef}
         aria-describedby="confirm-description"
         aria-labelledby="confirm-title"
         aria-modal="true"
-        className="w-full max-w-md rounded-[var(--radius-card)] border border-line bg-white p-6 shadow-[0_20px_70px_rgb(35_55_85_/_0.24)]"
+        className="w-full max-w-md rounded-[24px] border border-line bg-white p-6 shadow-[var(--shadow-float)]"
         role="alertdialog"
       >
         <div className="flex gap-3">
-          <WarningCircle aria-hidden="true" className="mt-0.5 shrink-0 text-warning" size={24} />
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-warning-soft text-warning">
+            <WarningCircle aria-hidden="true" size={23} />
+          </span>
           <div>
             <h2 className="text-lg font-semibold" id="confirm-title">
               {title}

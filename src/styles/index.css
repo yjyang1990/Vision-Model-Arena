@@ -7,25 +7,27 @@
     "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  --app: #f8fafd;
+  --app: #ffffff;
   --surface: #ffffff;
-  --surface-soft: #f8faff;
-  --ink: #111827;
-  --muted: #536278;
-  --line: #dbe3ef;
-  --line-strong: #c5d1e1;
-  --accent: #1260e8;
-  --accent-hover: #0d55d4;
-  --accent-soft: #edf4ff;
-  --success: #159455;
-  --success-soft: #ebfaf2;
-  --warning: #c56a0a;
-  --warning-soft: #fff7e8;
-  --danger: #d33b3b;
-  --danger-soft: #fff1f1;
-  --radius-card: 8px;
-  --radius-control: 6px;
-  --shadow-card: 0 2px 10px rgb(39 74 126 / 0.08);
+  --surface-soft: #f7f8fc;
+  --ink: #1d1d1f;
+  --muted: #686b76;
+  --line: #ebecef;
+  --line-strong: #d8dae3;
+  --accent: #082dff;
+  --accent-hover: #0624d8;
+  --accent-soft: #eef1ff;
+  --success: #14804a;
+  --success-soft: #edf9f2;
+  --warning: #a95d08;
+  --warning-soft: #fff7e9;
+  --danger: #c9363e;
+  --danger-soft: #fff1f2;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 3px rgb(22 24 35 / 0.04);
+  --shadow-float: 0 20px 60px rgb(22 24 35 / 0.14);
   --layer-header: 20;
   --layer-overlay: 40;
   --layer-sheet: 50;
@@ -83,8 +85,8 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid rgb(15 98 254 / 0.28);
-  outline-offset: 2px;
+  outline: 3px solid rgb(8 45 255 / 0.24);
+  outline-offset: 3px;
 }
 
 button {
@@ -107,7 +109,7 @@ textarea {
 }
 
 ::selection {
-  background: rgb(15 98 254 / 0.18);
+  background: rgb(8 45 255 / 0.16);
 }
 
 @media (prefers-reduced-motion: reduce) {

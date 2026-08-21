@@ -46,7 +46,7 @@ export function HistoryPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h1 className="text-2xl font-semibold">历史记录</h1>
@@ -62,11 +62,11 @@ export function HistoryPage() {
         </div>
       </div>
 
-      <section className="mt-6 overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
+      <section className="mt-7 overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
         {loading ? (
           <div className="grid min-h-52 place-items-center text-muted">正在读取当前浏览器历史...</div>
         ) : runs.length === 0 ? (
-          <div className="grid min-h-52 place-items-center px-6 text-center">
+          <div className="grid min-h-56 place-items-center bg-surface-soft px-6 text-center">
             <div>
               <ClockCounterClockwise className="mx-auto text-accent" size={34} />
               <p className="mt-3 font-medium">还没有运行记录</p>
@@ -76,7 +76,7 @@ export function HistoryPage() {
         ) : (
           runs.map((run) => (
             <Link
-              className="grid gap-3 border-b border-line px-5 py-4 last:border-b-0 hover:bg-accent-soft sm:grid-cols-[150px_minmax(0,1fr)_160px] sm:items-center"
+              className="grid gap-3 border-b border-line px-5 py-5 transition-colors last:border-b-0 hover:bg-surface-soft sm:grid-cols-[150px_minmax(0,1fr)_160px] sm:items-center"
               key={run.id}
               to={`/history/${run.id}`}
             >
