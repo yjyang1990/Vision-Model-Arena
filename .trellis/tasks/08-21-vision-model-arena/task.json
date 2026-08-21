@@ -1,0 +1,31 @@
+{
+  "id": "vision-model-arena",
+  "name": "vision-model-arena",
+  "title": "单图多模型视觉竞技场",
+  "description": "Plan and implement a single-image, multi-model vision comparison tool with secure provider API configuration.",
+  "status": "planning",
+  "dev_type": null,
+  "scope": "MVP single-image vision arena in sibling Vision-Model-Arena project, with OpenAI and Anthropic custom models and no user/auth system",
+  "package": null,
+  "priority": "P2",
+  "creator": "杨亚军",
+  "assignee": "杨亚军",
+  "createdAt": "2026-08-21",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "research/evidence-and-first-principles.md",
+    "research/provider-api-contracts.md",
+    "research/design/arena-main.png",
+    "research/design/arena-api-config.png"
+  ],
+  "notes": "Migrated from Remittance-Onboarding-OTP on 2026-08-21; planning remains unapproved for implementation.",
+  "meta": {}
+}
