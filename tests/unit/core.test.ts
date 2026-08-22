@@ -2,8 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { arenaReducer, initialArenaState } from '@/core/arena/reducer';
 import { defaultPromptPreset, getPromptPreset } from '@/core/arena/presets';
+import {
+  defaultMaxOutputTokens,
+  isOutputTruncated,
+  maxOutputTokenOptions,
+} from '@/core/arena/types';
 import { calculateCost } from '@/core/pricing';
-import { toNonSecretModelSnapshot } from '@/core/model-config';
+import { getModelReadiness, toNonSecretModelSnapshot } from '@/core/model-config';
 import { detectImageMediaType, validateImageBytes } from '@/lib/image';
 import { createModelConfig, createRunSnapshot } from '@/../tests/helpers';
 
@@ -21,6 +26,30 @@ describe('core contracts', () => {
     expect(defaultPromptPreset.id).toBe('open-understanding');
     expect(getPromptPreset('ocr').prompt).toContain('所有清晰可见的文字');
     expect(getPromptPreset('structured-extraction').prompt).toContain('JSON');
+  });
+
+  it('keeps output options and truncation reasons explicit', () => {
+    expect(maxOutputTokenOptions).toEqual([2048, 4096, 8192]);
+    expect(defaultMaxOutputTokens).toBe(4096);
+    expect(isOutputTruncated('max_tokens')).toBe(true);
+    expect(isOutputTruncated('max_output_tokens')).toBe(true);
+    expect(isOutputTruncated('completed')).toBe(false);
+  });
+
+  it('explains each model readiness blocker from one shared contract', () => {
+    expect(getModelReadiness(createModelConfig())).toEqual({
+      ready: true,
+      code: null,
+      reason: '已就绪',
+    });
+    expect(getModelReadiness(createModelConfig({ enabled: false })).reason).toBe('配置已停用');
+    expect(getModelReadiness(createModelConfig({ supportsVision: false })).reason).toBe(
+      '未启用图片输入支持',
+    );
+    expect(getModelReadiness(createModelConfig({ apiKey: '' })).reason).toBe('尚未填写 API Key');
+    expect(getModelReadiness(createModelConfig({ lastConnectionStatus: null })).reason).toBe(
+      '尚未通过连接测试',
+    );
   });
 
   it('keeps card order stable and isolates model failures', () => {

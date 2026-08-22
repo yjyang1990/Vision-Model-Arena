@@ -19,7 +19,7 @@ describe('application UI', () => {
     expect(screen.getByRole('heading', { name: '识别配置' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '识别结果' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /模型接入/ }));
-    expect(screen.getByRole('dialog', { name: '模型与 API 配置' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: '模型与 API 配置' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '关闭模型配置' })).toHaveFocus();
     expect(screen.getByLabelText('API Key')).toHaveAttribute('type', 'password');
     expect(screen.queryByText(/可信设备/)).not.toBeInTheDocument();

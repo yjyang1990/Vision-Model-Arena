@@ -116,4 +116,36 @@ describe('provider SDK contracts', () => {
     expect(apiKey).toBe(config.apiKey);
     expect(directBrowserHeader).toBe('true');
   });
+
+  it('preserves an OpenAI incomplete reason as a completed truncated result', async () => {
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        sseResponse(
+          'data: {"type":"response.output_text.delta","delta":"部分 JSON"}\n\n' +
+            'data: {"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":11,"output_tokens":100}}}\n\n' +
+            'data: [DONE]\n\n',
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const events = [];
+    for await (const event of new OpenAIAdapter().stream(
+      {
+        config: createModelConfig(),
+        image,
+        prompt: '共享提示词',
+        maxOutputTokens: 2048,
+        startedAtMs: 0,
+        now: () => 10,
+      },
+      new AbortController().signal,
+    )) {
+      events.push(event);
+    }
+
+    expect(events.at(-1)).toMatchObject({
+      type: 'model_completed',
+      finishReason: 'max_output_tokens',
+    });
+  });
 });

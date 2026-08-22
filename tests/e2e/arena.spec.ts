@@ -1,10 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 
-const imageFixture =
-  '.trellis/tasks/08-21-vision-model-arena/research/design/arena-main.png';
+import { validPngFile } from '../fixtures/valid-image';
 
-async function seedConnectedConfigs(page: Page): Promise<void> {
-  await page.evaluate(async () => {
+const supportedViewports = [
+  { width: 375, height: 812 },
+  { width: 768, height: 900 },
+  { width: 1024, height: 900 },
+  { width: 1440, height: 900 },
+  { width: 1536, height: 1024 },
+];
+
+async function seedConnectedConfigs(page: Page, includeThird = false): Promise<void> {
+  await page.evaluate(async (withThird) => {
     const request = indexedDB.open('vision-model-arena', 1);
     const database = await new Promise<IDBDatabase>((resolve, reject) => {
       request.onsuccess = () => resolve(request.result);
@@ -29,6 +36,24 @@ async function seedConnectedConfigs(page: Page): Promise<void> {
       createdAt: '2026-08-21T00:00:00.000Z',
       updatedAt: now,
     });
+    if (withThird) {
+      store.put({
+        id: 'third-openai',
+        provider: 'openai',
+        displayName: 'Third OpenAI Mock',
+        baseUrl: 'https://mock-openai.example/v1',
+        origin: 'https://mock-openai.example',
+        apiKey: 'e2e-third-openai-secret-key',
+        modelId: 'openai-vision-third',
+        supportsVision: true,
+        enabled: true,
+        lastConnectionStatus: 'connected',
+        lastTestedAt: now,
+        pricing: null,
+        createdAt: '2026-08-21T00:00:02.000Z',
+        updatedAt: now,
+      });
+    }
     store.put({
       id: 'preset-anthropic',
       provider: 'anthropic',
@@ -51,7 +76,7 @@ async function seedConnectedConfigs(page: Page): Promise<void> {
         reject(transaction.error ?? new Error('无法写入测试模型配置'));
     });
     database.close();
-  });
+  }, includeThird);
 }
 
 test('runs two providers with one image and prompt, then restores text-only history', async ({ page }) => {
@@ -83,12 +108,12 @@ test('runs two providers with one image and prompt, then restores text-only hist
   });
 
   await page.goto('/');
-  await expect(page.getByText('GPT-4.1 mini').first()).toBeVisible();
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
   await seedConnectedConfigs(page);
   await page.reload();
   await page.getByLabel('待比较图片预览').count();
-  await page.locator('input[type="file"]').setInputFiles(imageFixture);
-  await expect(page.getByText('arena-main.png')).toBeVisible();
+  await page.locator('input[type="file"]').setInputFiles(validPngFile);
+  await expect(page.getByText('arena-fixture.png')).toBeVisible();
   const prompt = await page.getByLabel('统一识别指令').inputValue();
   await page.getByRole('button', { name: '开始识别' }).click();
 
@@ -131,10 +156,10 @@ test('isolates a no-response provider failure from a successful sibling model', 
   });
 
   await page.goto('/');
-  await expect(page.getByText('GPT-4.1 mini').first()).toBeVisible();
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
   await seedConnectedConfigs(page);
   await page.reload();
-  await page.locator('input[type="file"]').setInputFiles(imageFixture);
+  await page.locator('input[type="file"]').setInputFiles(validPngFile);
   await page.getByRole('button', { name: '开始识别' }).click();
 
   await expect(page.getByText('cors_or_network')).toBeVisible();
@@ -144,7 +169,7 @@ test('isolates a no-response provider failure from a successful sibling model', 
 
 test('does not allow a header-only invalid image to start a run', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('GPT-4.1 mini').first()).toBeVisible();
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
   await seedConnectedConfigs(page);
   await page.reload();
   await page.locator('input[type="file"]').setInputFiles({
@@ -159,13 +184,143 @@ test('does not allow a header-only invalid image to start a run', async ({ page 
   await expect(page.getByRole('button', { name: '开始识别' })).toBeDisabled();
 });
 
-for (const viewport of [
-  { width: 375, height: 812 },
-  { width: 768, height: 900 },
-  { width: 1024, height: 900 },
-  { width: 1440, height: 900 },
-  { width: 1536, height: 1024 },
-]) {
+test('renders three-model JSON results with local table controls and persisted settings', async ({
+  context,
+  page,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: 'http://127.0.0.1:4173',
+  });
+  const requestBodies: string[] = [];
+  await page.route('https://mock-openai.example/**', async (route) => {
+    const body = route.request().postData() ?? '';
+    requestBodies.push(body);
+    const text = body.includes('openai-vision-third')
+      ? '[{"item":"Third","very_long_column_name":"可横向滚动","score":88}]'
+      : '[{"item":"First","very_long_column_name":"完整表格内容","score":99}]';
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body:
+        `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: text })}\n\n` +
+        'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":10,"output_tokens":20}}}\n\n' +
+        'data: [DONE]\n\n',
+    });
+  });
+  await page.route('https://mock-anthropic.example/**', async (route) => {
+    const body = route.request().postData() ?? '';
+    requestBodies.push(body);
+    const partialJson = '{"merchant":"未完整"';
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body:
+        'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":12,"output_tokens":0}}}\n\n' +
+        `event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: partialJson } })}\n\n` +
+        'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"max_tokens"},"usage":{"output_tokens":8192}}\n\n' +
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await seedConnectedConfigs(page, true);
+  await page.reload();
+  await page.locator('input[type="file"]').setInputFiles(validPngFile);
+  await page.getByLabel('最大输出 Token').selectOption('8192');
+  await page.getByRole('button', { name: '开始识别' }).click();
+
+  await expect(page.locator('article')).toHaveCount(3);
+  const firstCard = page.locator('article').filter({
+    has: page.getByRole('heading', { name: 'OpenAI Mock', exact: true }),
+  });
+  const truncatedCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'Anthropic Mock' }) });
+  await expect(firstCard.getByRole('table', { name: 'JSON 对象数组表格' })).toBeVisible();
+  await expect(firstCard.getByRole('columnheader', { name: '序号' })).toBeVisible();
+  await firstCard.getByRole('button', { name: '原文', exact: true }).click();
+  await expect(firstCard.getByLabel('JSON 原文')).toContainText('very_long_column_name');
+  await firstCard.getByRole('button', { name: '复制原文', exact: true }).click();
+  await expect(firstCard.getByText('原文已复制')).toBeVisible();
+  await firstCard.getByRole('button', { name: '准确' }).click();
+  await expect(page.getByText('评价已保存')).toBeVisible();
+  await expect(truncatedCard.getByRole('alert')).toContainText('内容可能不完整');
+  await expect(truncatedCard.getByLabel('模型输出')).toContainText('{"merchant":"未完整"');
+  expect(requestBodies).toHaveLength(3);
+  expect(requestBodies.every((body) => /"max_(?:output_)?tokens":8192/.test(body))).toBe(true);
+  for (const viewport of supportedViewports) {
+    await page.setViewportSize(viewport);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+    await expect(firstCard.getByRole('button', { name: '表格', exact: true })).toBeVisible();
+  }
+
+  await page.getByRole('link', { name: '历史记录' }).click();
+  await page.locator('section a').first().click();
+  await expect(page.getByText('最大输出 Token：8192')).toBeVisible();
+  await expect(page.getByText('内容可能不完整')).toBeVisible();
+});
+
+test('cancels one model and retries it from the original snapshot', async ({ page }) => {
+  let openAiAttempt = 0;
+  await page.route('https://mock-openai.example/**', async (route) => {
+    openAiAttempt += 1;
+    if (openAiAttempt === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+    }
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: 'text/event-stream',
+        headers: { 'access-control-allow-origin': '*' },
+        body:
+          'data: {"type":"response.output_text.delta","delta":"重试成功"}\n\n' +
+          'data: {"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":10,"output_tokens":5}}}\n\n' +
+          'data: [DONE]\n\n',
+      });
+    } catch {
+      // The first route is expected to be aborted by the user action.
+    }
+  });
+  await page.route('https://mock-anthropic.example/**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body:
+        'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":12,"output_tokens":0}}}\n\n' +
+        'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"兄弟模型完成"}}\n\n' +
+        'event: message_delta\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}\n\n' +
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await seedConnectedConfigs(page);
+  await page.reload();
+  await page.locator('input[type="file"]').setInputFiles(validPngFile);
+  await page.getByRole('button', { name: '开始识别' }).click();
+  const openAiCard = page.locator('article').filter({ has: page.getByRole('heading', { name: 'OpenAI Mock' }) });
+  await openAiCard.getByRole('button', { name: '取消该模型' }).click();
+  await expect(openAiCard.getByText('已取消')).toBeVisible();
+  await openAiCard.getByRole('button', { name: '使用原快照重试' }).click();
+  await expect(openAiCard.getByText('重试成功')).toBeVisible();
+  await expect(openAiCard.getByText('第 2 次尝试')).toBeVisible();
+});
+
+test('keeps unready models visible with a reason and direct configuration action', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await page.getByText('添加模型', { exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: /GPT-4.1 mini.*尚未填写 API Key/ })).toBeDisabled();
+  await page.getByRole('button', { name: '前往配置' }).first().click();
+  const sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByLabel('显示名称')).toHaveValue('GPT-4.1 mini');
+});
+
+for (const viewport of supportedViewports) {
   test(`keeps controls reachable at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto('/');

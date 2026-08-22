@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { ModelOutput } from '@/components/ModelOutput';
@@ -23,17 +24,51 @@ describe('model JSON table output', () => {
     expect(parseModelJson('{"name":')).toBeNull();
   });
 
+  it('accepts only JSON whitespace and safely rejects excessive nesting', () => {
+    expect(parseModelJson(' \t\r\n{"ok":true}\n')).not.toBeNull();
+    expect(parseModelJson('{\u00a0"ok":true}')).toBeNull();
+    expect(parseModelJson(`${'['.repeat(30)}0${']'.repeat(30)}`)).toBeNull();
+  });
+
+  it('preserves empty, escaped, primitive, and exponent JSON values', () => {
+    expect(parseModelJson('{}')).toEqual({ entries: [], kind: 'object' });
+    expect(parseModelJson('[]')).toEqual({ items: [], kind: 'array' });
+    expect(parseModelJson('["a\\nb",1.2e+3,false,null]')).toMatchObject({
+      kind: 'array',
+      items: [
+        { kind: 'string', value: 'a\nb' },
+        { kind: 'number', value: '1.2e+3' },
+        { kind: 'boolean', value: false },
+        { kind: 'null' },
+      ],
+    });
+  });
+
   it('renders object arrays with inferred table columns', () => {
     render(<ModelOutput emptyText="暂无输出" text='[{"name":"A","score":98},{"name":"B","active":true}]' />);
 
-    expect(screen.getByText('JSON 表格')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '表格' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('2 行')).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'JSON 对象数组表格' });
     expect(within(table).getByRole('columnheader', { name: 'name' })).toBeInTheDocument();
     expect(within(table).getByRole('columnheader', { name: 'score' })).toBeInTheDocument();
     expect(within(table).getByRole('columnheader', { name: 'active' })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: '序号' })).toBeInTheDocument();
+    expect(within(table).getByRole('rowheader', { name: '1' })).toBeInTheDocument();
     expect(within(table).getByText('A')).toBeInTheDocument();
     expect(within(table).getAllByText('—')).toHaveLength(2);
+  });
+
+  it('switches between the semantic table and unchanged provider text', async () => {
+    const user = userEvent.setup();
+    const text = '```json\n{"id":9007199254740993}\n```';
+    render(<ModelOutput emptyText="暂无输出" text={text} />);
+
+    await user.click(screen.getByRole('button', { name: '原文' }));
+    expect(screen.getByLabelText('JSON 原文').textContent).toBe(text);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '表格' }));
+    expect(screen.getByRole('table', { name: 'JSON 对象字段表格' })).toBeInTheDocument();
   });
 
   it('renders nested objects and arrays as nested tables', () => {

@@ -52,6 +52,64 @@ source map, known test key, or credential-shaped `VITE_*` value.
 
 Coverage percentage is supporting evidence, not a substitute for acceptance-path assertions.
 
+## Scenario: Parallel E2E with dynamically imported provider SDKs
+
+### 1. Scope / Trigger
+
+This applies when a provider SDK remains dynamically imported in production while Playwright runs
+multiple first-load browser contexts against the Vite development server.
+
+### 2. Signatures
+
+```ts
+// vite.config.ts
+optimizeDeps: {
+  include: ['openai', '@anthropic-ai/sdk'],
+}
+```
+
+### 3. Contracts
+
+- Production adapters continue to use dynamic `import()` so provider SDKs stay outside the main
+  application chunk.
+- Development pre-bundling includes every dynamically imported provider SDK used by parallel E2E.
+- E2E provider requests remain locally intercepted; pre-bundling never authorizes real API calls.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required result |
+| --- | --- |
+| Multiple workers load both SDKs for the first time | No stale Vite dependency hash or module-fetch failure |
+| Production build runs | Provider SDKs remain separate chunks |
+| Provider E2E runs | Every outbound model request is intercepted locally |
+
+### 5. Good/Base/Bad Cases
+
+- Good: six local workers can start OpenAI and Anthropic flows concurrently without refreshing the
+  Vite dependency graph mid-request.
+- Base: CI uses one worker and still consumes the same deterministic pre-bundle.
+- Bad: reduce local workers to hide a first-load hash race while leaving dynamic SDK imports absent
+  from `optimizeDeps.include`.
+
+### 6. Tests Required
+
+- Run the complete Playwright suite with the normal local worker count after a clean install.
+- Assert both provider flows complete through intercepted SSE fixtures.
+- Build production and confirm the SDK chunks remain separate from the application entry chunk.
+
+### 7. Wrong vs Correct
+
+```ts
+// Wrong: the first concurrent requests make Vite optimize each SDK on demand.
+export default defineConfig({ plugins: [react(), tailwindcss()] });
+
+// Correct: development optimization is deterministic; production imports remain dynamic.
+export default defineConfig({
+  plugins: [react(), tailwindcss()],
+  optimizeDeps: { include: ['openai', '@anthropic-ai/sdk'] },
+});
+```
+
 ## Code Review Checklist
 
 - The approved reference hierarchy and interaction states are preserved.

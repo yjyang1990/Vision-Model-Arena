@@ -51,7 +51,7 @@ export function AppServicesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void reloadConfigs();
-    void instances.historyRepository.prune();
+    void instances.historyRepository.prune().catch(() => undefined);
   }, [instances.historyRepository, reloadConfigs]);
 
   const value = useMemo<AppServicesValue>(

@@ -85,7 +85,7 @@ describe('ArenaOrchestrator', () => {
       prompt: '完全相同的提示词',
       presetId: 'open-understanding',
       presetVersion: 1,
-      maxOutputTokens: 256,
+      maxOutputTokens: 2048,
       configs: [first, second],
     });
     await vi.waitFor(() => expect(calls).toHaveLength(2));
@@ -140,7 +140,7 @@ describe('ArenaOrchestrator', () => {
       prompt: '超时测试',
       presetId: 'open-understanding',
       presetVersion: 1,
-      maxOutputTokens: 64,
+      maxOutputTokens: 2048,
       configs: [
         createModelConfig({ id: 'timeout-a' }),
         createModelConfig({ id: 'timeout-b', provider: 'anthropic' }),
@@ -210,7 +210,7 @@ describe('ArenaOrchestrator', () => {
       prompt: '并发重试测试',
       presetId: 'open-understanding',
       presetVersion: 1,
-      maxOutputTokens: 64,
+      maxOutputTokens: 2048,
       configs: [
         createModelConfig({ id: 'sibling-model' }),
         createModelConfig({ id: 'retry-model', provider: 'anthropic' }),

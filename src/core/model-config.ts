@@ -41,6 +41,48 @@ export const modelConfigSchema = z.object({
 });
 export type ModelConfig = z.infer<typeof modelConfigSchema>;
 
+export type ModelReadinessCode =
+  | 'disabled'
+  | 'vision_unsupported'
+  | 'missing_api_key'
+  | 'not_tested'
+  | 'connection_failed';
+
+export type ModelReadiness =
+  | { ready: true; code: null; reason: '已就绪' }
+  | { ready: false; code: ModelReadinessCode; reason: string };
+
+const connectionFailureReasons: Record<Exclude<ConnectionStatus, 'connected'>, string> = {
+  invalid_key: 'API Key 无效',
+  cors_blocked: 'API 端点拒绝浏览器跨域请求',
+  cors_or_network: '连接测试遇到网络或跨域错误',
+  protocol_mismatch: 'API 协议与当前适配器不兼容',
+  model_unavailable: '模型不可用或模型 ID 不正确',
+  rate_limited: '连接测试被请求频率限制',
+  timeout: '连接测试超时',
+};
+
+export function getModelReadiness(config: ModelConfig): ModelReadiness {
+  if (!config.enabled) return { ready: false, code: 'disabled', reason: '配置已停用' };
+  if (!config.supportsVision) {
+    return { ready: false, code: 'vision_unsupported', reason: '未启用图片输入支持' };
+  }
+  if (config.apiKey.length === 0) {
+    return { ready: false, code: 'missing_api_key', reason: '尚未填写 API Key' };
+  }
+  if (config.lastConnectionStatus === null) {
+    return { ready: false, code: 'not_tested', reason: '尚未通过连接测试' };
+  }
+  if (config.lastConnectionStatus !== 'connected') {
+    return {
+      ready: false,
+      code: 'connection_failed',
+      reason: connectionFailureReasons[config.lastConnectionStatus],
+    };
+  }
+  return { ready: true, code: null, reason: '已就绪' };
+}
+
 export type ModelConfigDraft = Omit<
   ModelConfig,
   'id' | 'origin' | 'createdAt' | 'updatedAt' | 'lastConnectionStatus' | 'lastTestedAt'

@@ -1,6 +1,11 @@
 import { arenaReducer, initialArenaState, type ArenaAction } from '@/core/arena/reducer';
 import type { PromptPresetId } from '@/core/arena/presets';
-import type { ArenaRunSnapshot, ArenaState, NormalizedModelEvent } from '@/core/arena/types';
+import type {
+  ArenaRunSnapshot,
+  ArenaState,
+  MaxOutputTokens,
+  NormalizedModelEvent,
+} from '@/core/arena/types';
 import { toNonSecretModelSnapshot, type ModelConfig } from '@/core/model-config';
 import type { ProviderAdapterRegistry } from '@/infrastructure/providers/registry';
 import { sanitizeProviderError } from '@/infrastructure/providers/errors';
@@ -12,7 +17,7 @@ export interface StartArenaInput {
   prompt: string;
   presetId: PromptPresetId;
   presetVersion: number;
-  maxOutputTokens: number;
+  maxOutputTokens: MaxOutputTokens;
   configs: ModelConfig[];
 }
 

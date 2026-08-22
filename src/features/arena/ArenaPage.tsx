@@ -24,12 +24,18 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { arenaReducer, initialArenaState } from '@/core/arena/reducer';
 import {
+  defaultMaxOutputTokens,
+  maxOutputTokenOptions,
+  type MaxOutputTokens,
+  type EvaluationValue,
+} from '@/core/arena/types';
+import {
   defaultPromptPreset,
   getPromptPreset,
   promptPresets,
   type PromptPresetId,
 } from '@/core/arena/presets';
-import type { EvaluationValue } from '@/core/arena/types';
+import { getModelReadiness } from '@/core/model-config';
 import { ArenaOrchestrator } from '@/features/arena/orchestrator';
 import { formatFileSize, validateImageBytes } from '@/lib/image';
 import { ResultCard } from '@/features/arena/ResultCard';
@@ -50,10 +56,16 @@ export function ArenaPage() {
   const [imageReady, setImageReady] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
+  const [selectionNotice, setSelectionNotice] = useState<string | null>(null);
+  const [evaluationMessage, setEvaluationMessage] = useState<string | null>(null);
   const [presetId, setPresetId] = useState<PromptPresetId>(defaultPromptPreset.id);
   const [prompt, setPrompt] = useState(defaultPromptPreset.prompt);
+  const [maxOutputTokens, setMaxOutputTokens] =
+    useState<MaxOutputTokens>(defaultMaxOutputTokens);
   const [pendingPresetId, setPendingPresetId] = useState<PromptPresetId | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const selectedIdsRef = useRef(selectedIds);
+  selectedIdsRef.current = selectedIds;
   const orchestrator = useMemo(
     () =>
       new ArenaOrchestrator({
@@ -67,14 +79,23 @@ export function ArenaPage() {
   useEffect(() => () => orchestrator.dispose(), [orchestrator]);
 
   useEffect(() => {
-    setSelectedIds((current) => {
-      const valid = current.filter((id) => configs.some((config) => config.id === id));
-      if (valid.length > 0 || configs.length === 0) return valid;
-      return configs
-        .filter((config) => config.enabled && config.supportsVision)
-        .slice(0, 3)
-        .map((config) => config.id);
+    const readyConfigs = configs.filter((config) => getModelReadiness(config).ready);
+    const current = selectedIdsRef.current;
+    const valid = current.filter((id) => readyConfigs.some((config) => config.id === id));
+    const removed = current.flatMap((id) => {
+      const config = configs.find((candidate) => candidate.id === id);
+      return config && !getModelReadiness(config).ready ? [config] : [];
     });
+    if (removed.length > 0) {
+      setSelectionNotice(
+        `${removed.map((config) => config.displayName).join('、')} 已因配置未就绪从本轮选择中移除`,
+      );
+    }
+    setSelectedIds(
+      valid.length > 0 || readyConfigs.length === 0
+        ? valid
+        : readyConfigs.slice(0, 3).map((config) => config.id),
+    );
   }, [configs]);
 
   useEffect(
@@ -87,13 +108,11 @@ export function ArenaPage() {
   const selectedConfigs = selectedIds
     .map((id) => configs.find((config) => config.id === id))
     .filter((config) => config !== undefined);
-  const allReady = selectedConfigs.every(
-    (config) =>
-      config.enabled &&
-      config.supportsVision &&
-      config.apiKey.length > 0 &&
-      config.lastConnectionStatus === 'connected',
-  );
+  const selectedReadiness = selectedConfigs.map((config) => ({
+    config,
+    readiness: getModelReadiness(config),
+  }));
+  const allReady = selectedReadiness.every(({ readiness }) => readiness.ready);
   const canRun =
     file !== null &&
     imageReady &&
@@ -163,7 +182,7 @@ export function ArenaPage() {
         prompt: prompt.trim(),
         presetId,
         presetVersion: preset.version,
-        maxOutputTokens: 2048,
+        maxOutputTokens,
         configs: selectedConfigs,
       });
     } catch (error) {
@@ -171,10 +190,21 @@ export function ArenaPage() {
     }
   }
 
-  function changeEvaluation(modelConfigId: string, value: EvaluationValue): void {
+  async function changeEvaluation(
+    modelConfigId: string,
+    value: EvaluationValue,
+  ): Promise<void> {
+    const previousValue = arenaState.results[modelConfigId]?.evaluation ?? null;
     dispatch({ type: 'evaluation_changed', modelConfigId, value });
+    setEvaluationMessage(null);
     if (arenaState.runId) {
-      void historyRepository.updateEvaluation(arenaState.runId, modelConfigId, value);
+      try {
+        await historyRepository.updateEvaluation(arenaState.runId, modelConfigId, value);
+        setEvaluationMessage('评价已保存');
+      } catch {
+        dispatch({ type: 'evaluation_changed', modelConfigId, value: previousValue });
+        setEvaluationMessage('评价保存失败，已恢复原状态');
+      }
     }
   }
 
@@ -182,7 +212,8 @@ export function ArenaPage() {
     if (!file) return '请先选择一张图片';
     if (!imageReady) return imageError ?? '正在验证图片是否可解码';
     if (selectedConfigs.length < 2) return '请至少选择两个模型';
-    if (!allReady) return '所选模型需要保存 API Key 并通过连接测试';
+    const blocked = selectedReadiness.find(({ readiness }) => !readiness.ready);
+    if (blocked) return `${blocked.config.displayName}：${blocked.readiness.reason}`;
     return `预计上行约 ${formatFileSize((file.size * 4 * selectedConfigs.length) / 3)}`;
   })();
 
@@ -263,7 +294,7 @@ export function ArenaPage() {
               </button>
             )}
           </div>
-          {imageError && <p className="mt-2 text-sm text-danger">{imageError}</p>}
+          {imageError && <p className="mt-2 text-sm text-danger" role="alert">{imageError}</p>}
         </div>
 
         <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
@@ -280,6 +311,7 @@ export function ArenaPage() {
                 >
                   <ProviderIcon provider={config.provider} size="small" />
                   <span className="max-w-48 truncate text-sm font-medium">{config.displayName}</span>
+                  <span className="text-xs font-medium text-success">就绪</span>
                   <button
                     aria-label={`移除 ${config.displayName}`}
                     className="grid size-11 place-items-center rounded-full hover:bg-accent-soft hover:text-accent"
@@ -295,26 +327,43 @@ export function ArenaPage() {
                   <Plus aria-hidden="true" size={18} /> 添加模型
                 </summary>
                 <div className="absolute left-0 z-10 mt-2 w-72 rounded-[18px] border border-line bg-white p-2 shadow-[var(--shadow-float)]">
-                  {configs.map((config) => (
-                    <label
-                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-2 hover:bg-accent-soft"
-                      key={config.id}
-                    >
-                      <input
-                        checked={selectedIds.includes(config.id)}
-                        type="checkbox"
-                        onChange={(event) =>
-                          setSelectedIds((current) =>
-                            event.target.checked
-                              ? [...current, config.id]
-                              : current.filter((id) => id !== config.id),
-                          )
-                        }
-                      />
-                      <ProviderIcon provider={config.provider} size="small" />
-                      <span className="min-w-0 flex-1 truncate text-sm">{config.displayName}</span>
-                    </label>
-                  ))}
+                  {configs.map((config) => {
+                    const readiness = getModelReadiness(config);
+                    return (
+                      <div className="rounded-[10px] px-2 py-1.5 hover:bg-accent-soft" key={config.id}>
+                        <label className={`flex min-h-11 items-center gap-3 ${readiness.ready ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
+                          <input
+                            checked={selectedIds.includes(config.id)}
+                            disabled={!readiness.ready}
+                            type="checkbox"
+                            onChange={(event) =>
+                              setSelectedIds((current) =>
+                                event.target.checked
+                                  ? [...current, config.id]
+                                  : current.filter((id) => id !== config.id),
+                              )
+                            }
+                          />
+                          <ProviderIcon provider={config.provider} size="small" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm">{config.displayName}</span>
+                            <span className={readiness.ready ? 'text-xs text-success' : 'text-xs text-warning'}>
+                              {readiness.reason}
+                            </span>
+                          </span>
+                        </label>
+                        {!readiness.ready && (
+                          <button
+                            className="ml-8 min-h-11 text-xs font-semibold text-accent hover:underline"
+                            type="button"
+                            onClick={() => openConfigSheet(config.id)}
+                          >
+                            前往配置
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                   <Button
                     className="mt-2 w-full"
                     icon={<Plus size={18} />}
@@ -326,7 +375,7 @@ export function ArenaPage() {
               </details>
             </div>
             {configsLoading && <p className="mt-2 text-sm text-muted">正在读取本地配置...</p>}
-            {configsError && <p className="mt-2 text-sm text-danger">{configsError}</p>}
+            {configsError && <p className="mt-2 text-sm text-danger" role="alert">{configsError}</p>}
           </div>
 
           <div className="mt-4">
@@ -357,6 +406,27 @@ export function ArenaPage() {
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
             />
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted">同一轮的所有模型使用相同上限</p>
+              <label className="flex items-center gap-2 text-xs font-medium text-muted">
+                最大输出 Token
+                <select
+                  aria-label="最大输出 Token"
+                  className="min-h-11 rounded-full border border-line bg-surface-soft px-3 text-sm text-ink"
+                  value={maxOutputTokens}
+                  onChange={(event) => {
+                    const nextValue = maxOutputTokenOptions.find(
+                      (option) => option === Number(event.target.value),
+                    );
+                    if (nextValue !== undefined) setMaxOutputTokens(nextValue);
+                  }}
+                >
+                  {maxOutputTokenOptions.map((option) => (
+                    <option key={option} value={option}>{option}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
             <p className="sr-only">
               {getPromptPreset(presetId).description}；预设内容可继续编辑。
             </p>
@@ -365,9 +435,11 @@ export function ArenaPage() {
           <div className="mt-3 flex flex-col justify-between gap-3 border-t border-line pt-3 sm:flex-row sm:items-center">
             <div>
               <p className="text-sm text-muted">{readinessMessage}</p>
-              {runError && <p className="mt-1 text-sm text-danger">{runError}</p>}
+              {selectionNotice && <p className="mt-1 text-sm text-warning" role="status">{selectionNotice}</p>}
+              {evaluationMessage && <p className="mt-1 text-sm text-muted" role="status">{evaluationMessage}</p>}
+              {runError && <p className="mt-1 text-sm text-danger" role="alert">{runError}</p>}
               {arenaState.historyError && (
-                <p className="mt-1 text-sm text-warning">{arenaState.historyError}</p>
+                <p className="mt-1 text-sm text-warning" role="alert">{arenaState.historyError}</p>
               )}
             </div>
             <div className="flex gap-3">
@@ -443,8 +515,13 @@ export function ArenaPage() {
                   key={modelConfigId}
                   result={result}
                   onCancel={() => orchestrator.cancelModel(modelConfigId)}
-                  onEvaluation={(value) => changeEvaluation(modelConfigId, value)}
-                  onRetry={() => void orchestrator.retry(modelConfigId)}
+                  onEvaluation={(value) => void changeEvaluation(modelConfigId, value)}
+                  onRetry={() => {
+                    setRunError(null);
+                    void orchestrator.retry(modelConfigId).catch((error: unknown) => {
+                      setRunError(error instanceof Error ? error.message : '重试失败，请稍后再试');
+                    });
+                  }}
                 />
               );
             })}

@@ -21,19 +21,42 @@ export type JsonValue =
   | { kind: 'number'; value: string }
   | { kind: 'string'; value: string };
 
+const MAX_JSON_DEPTH = 24;
+const MAX_JSON_NODES = 5_000;
+
+function isJsonWhitespace(character: string | undefined): boolean {
+  return character === ' ' || character === '\t' || character === '\r' || character === '\n';
+}
+
+function trimJsonWhitespace(text: string): string {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isJsonWhitespace(text[start])) start += 1;
+  while (end > start && isJsonWhitespace(text[end - 1])) end -= 1;
+  return text.slice(start, end);
+}
+
 function unwrapJsonFence(text: string): string {
-  const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text.trim());
-  return match?.[1]?.trim() ?? text;
+  const candidate = trimJsonWhitespace(text);
+  const firstNewline = candidate.indexOf('\n');
+  if (firstNewline < 0 || !candidate.endsWith('```')) return candidate;
+  const opening = candidate.slice(0, firstNewline).trimEnd().toLowerCase();
+  if (opening !== '```' && opening !== '```json') return candidate;
+  const bodyWithClosingLine = candidate.slice(firstNewline + 1, -3);
+  if (!bodyWithClosingLine.endsWith('\n')) return candidate;
+  const body = bodyWithClosingLine.slice(0, -1);
+  return body.endsWith('\r') ? body.slice(0, -1) : body;
 }
 
 class JsonReader {
   private index = 0;
+  private nodeCount = 0;
 
   constructor(private readonly source: string) {}
 
   parse(): JsonValue {
     this.skipWhitespace();
-    const value = this.parseValue();
+    const value = this.parseValue(0);
     this.skipWhitespace();
     if (this.index !== this.source.length) {
       throw new SyntaxError('JSON 包含多余内容');
@@ -41,10 +64,13 @@ class JsonReader {
     return value;
   }
 
-  private parseValue(): JsonValue {
+  private parseValue(depth: number): JsonValue {
+    if (depth > MAX_JSON_DEPTH) throw new SyntaxError('JSON 嵌套层级过深');
+    this.nodeCount += 1;
+    if (this.nodeCount > MAX_JSON_NODES) throw new SyntaxError('JSON 内容过于复杂');
     const character = this.source[this.index];
-    if (character === '{') return this.parseObject();
-    if (character === '[') return this.parseArray();
+    if (character === '{') return this.parseObject(depth);
+    if (character === '[') return this.parseArray(depth);
     if (character === '"') return { kind: 'string', value: this.parseString() };
     if (character === 't') {
       this.consumeLiteral('true');
@@ -61,7 +87,7 @@ class JsonReader {
     return this.parseNumber();
   }
 
-  private parseObject(): JsonObjectValue {
+  private parseObject(depth: number): JsonObjectValue {
     this.consumeCharacter('{');
     this.skipWhitespace();
     const entries: JsonObjectEntry[] = [];
@@ -72,7 +98,7 @@ class JsonReader {
       this.skipWhitespace();
       this.consumeCharacter(':');
       this.skipWhitespace();
-      entries.push({ key, value: this.parseValue() });
+      entries.push({ key, value: this.parseValue(depth + 1) });
       this.skipWhitespace();
       if (this.consumeIf('}')) return { entries, kind: 'object' };
       this.consumeCharacter(',');
@@ -82,14 +108,14 @@ class JsonReader {
     throw new SyntaxError('JSON 对象未结束');
   }
 
-  private parseArray(): JsonArrayValue {
+  private parseArray(depth: number): JsonArrayValue {
     this.consumeCharacter('[');
     this.skipWhitespace();
     const items: JsonValue[] = [];
     if (this.consumeIf(']')) return { items, kind: 'array' };
 
     while (this.index < this.source.length) {
-      items.push(this.parseValue());
+      items.push(this.parseValue(depth + 1));
       this.skipWhitespace();
       if (this.consumeIf(']')) return { items, kind: 'array' };
       this.consumeCharacter(',');
@@ -149,12 +175,12 @@ class JsonReader {
   }
 
   private skipWhitespace(): void {
-    while (/\s/.test(this.source[this.index] ?? '')) this.index += 1;
+    while (isJsonWhitespace(this.source[this.index])) this.index += 1;
   }
 }
 
 export function parseModelJson(text: string): JsonObjectValue | JsonArrayValue | null {
-  const candidate = unwrapJsonFence(text).trim();
+  const candidate = trimJsonWhitespace(unwrapJsonFence(text));
   if (!candidate.startsWith('{') && !candidate.startsWith('[')) return null;
 
   try {

@@ -1,5 +1,24 @@
 import { expect, test } from '@playwright/test';
 
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 768, height: 900 },
+  { width: 1024, height: 900 },
+  { width: 1440, height: 900 },
+  { width: 1536, height: 1024 },
+]) {
+  test(`keeps the configuration sheet reachable at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+    await page.getByRole('button', { name: /模型接入|配置/ }).click();
+    const sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
+    await expect(sheet.getByRole('button', { name: '关闭模型配置' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: '保存配置' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+  });
+}
+
 test('saves a masked key, performs a visual connection test, and persists a third model', async ({
   page,
 }) => {
@@ -29,7 +48,7 @@ test('saves a masked key, performs a visual connection test, and persists a thir
   });
 
   await page.goto('/');
-  await expect(page.getByText('GPT-4.1 mini').first()).toBeVisible();
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
   await page.getByRole('button', { name: /模型接入/ }).click();
   const sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
   await sheet.getByRole('button', { name: 'GPT-4.1 mini gpt-4.1-mini' }).click();

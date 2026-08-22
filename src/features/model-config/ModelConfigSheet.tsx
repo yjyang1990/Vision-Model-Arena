@@ -154,6 +154,9 @@ export function ModelConfigSheet() {
   });
   const visibleConnectionStatus =
     testedConnectionKey === currentConnectionKey ? connectionStatus : null;
+  const formMessageIsError = /失败|无法|错误|无效|不可用|未能|超时|不兼容|受限|拒绝|请输入/.test(
+    formMessage ?? '',
+  );
   const baseUrlRegistration = register('baseUrl');
 
   useLayoutEffect(() => {
@@ -323,10 +326,17 @@ export function ModelConfigSheet() {
 
   async function deleteConfig(): Promise<void> {
     if (!deleteTarget) return;
-    await modelConfigRepository.delete(deleteTarget.id);
-    setDeleteTarget(null);
-    await reloadConfigs();
-    openConfigSheet(null);
+    setFormMessage(null);
+    try {
+      await modelConfigRepository.delete(deleteTarget.id);
+      setDeleteTarget(null);
+      await reloadConfigs();
+      openConfigSheet(null);
+      setFormMessage('配置已删除');
+    } catch {
+      setDeleteTarget(null);
+      setFormMessage('删除配置失败，请稍后重试');
+    }
   }
 
   async function toggleConfigEnabled(config: ModelConfig): Promise<void> {
@@ -337,6 +347,16 @@ export function ModelConfigSheet() {
       setFormMessage(config.enabled ? '配置已停用' : '配置已启用');
     } catch (error) {
       setFormMessage(error instanceof Error ? error.message : '无法更新配置状态');
+    }
+  }
+
+  async function clearAllData(): Promise<void> {
+    setFormMessage(null);
+    try {
+      await clearLocalData();
+      setFormMessage('全部本地数据已清除');
+    } catch {
+      setFormMessage('清除本地数据失败，请稍后重试');
     }
   }
 
@@ -430,6 +450,7 @@ export function ModelConfigSheet() {
             <div className="relative mt-3">
               <MagnifyingGlass className="pointer-events-none absolute left-3 top-3.5 text-muted" size={17} />
               <input
+                aria-label="搜索模型配置"
                 autoFocus
                 className="min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft pl-10 pr-3"
                 id="config-search"
@@ -454,10 +475,13 @@ export function ModelConfigSheet() {
             <label className="block text-sm font-medium">
               显示名称
               <input
+                aria-describedby={errors.displayName ? 'display-name-error' : undefined}
+                aria-invalid={errors.displayName ? 'true' : 'false'}
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                id="display-name"
                 {...register('displayName')}
               />
-              {errors.displayName && <span className="mt-1 block text-xs text-danger">{errors.displayName.message}</span>}
+              {errors.displayName && <span className="mt-1 block text-xs text-danger" id="display-name-error">{errors.displayName.message}</span>}
             </label>
             <label className="block text-sm font-medium">
               <span className="flex items-center justify-between gap-3">
@@ -473,7 +497,10 @@ export function ModelConfigSheet() {
                 </span>
               </span>
               <input
+                aria-describedby={errors.baseUrl ? 'base-url-error' : undefined}
+                aria-invalid={errors.baseUrl ? 'true' : 'false'}
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                id="base-url"
                 {...baseUrlRegistration}
                 inputMode="url"
                 onBlur={(event) => {
@@ -481,7 +508,7 @@ export function ModelConfigSheet() {
                   handleBaseUrlBlur();
                 }}
               />
-              {errors.baseUrl && <span className="mt-1 block text-xs text-danger">{errors.baseUrl.message}</span>}
+              {errors.baseUrl && <span className="mt-1 block text-xs text-danger" id="base-url-error">{errors.baseUrl.message}</span>}
             </label>
             {originChanged && (
               <p className="text-xs leading-5 text-warning">Origin 已变化，旧 API Key 已清除，请重新输入并测试连接。</p>
@@ -509,10 +536,13 @@ export function ModelConfigSheet() {
             <label className="block text-sm font-medium">
               模型 ID
               <input
+                aria-describedby={errors.modelId ? 'model-id-error' : undefined}
+                aria-invalid={errors.modelId ? 'true' : 'false'}
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                id="model-id"
                 {...register('modelId')}
               />
-              {errors.modelId && <span className="mt-1 block text-xs text-danger">{errors.modelId.message}</span>}
+              {errors.modelId && <span className="mt-1 block text-xs text-danger" id="model-id-error">{errors.modelId.message}</span>}
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
@@ -572,7 +602,14 @@ export function ModelConfigSheet() {
               )}
             </div>
             {isDirty && editingConfig && <p className="text-xs text-muted">可以先测试当前填写内容，保存后配置才会用于正式识别。</p>}
-            {formMessage && <p className="text-sm text-muted" role="status">{formMessage}</p>}
+            {formMessage && (
+              <p
+                className={formMessageIsError ? 'text-sm text-danger' : 'text-sm text-muted'}
+                role={formMessageIsError ? 'alert' : 'status'}
+              >
+                {formMessage}
+              </p>
+            )}
 
             <details className="rounded-[14px] bg-surface-soft">
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium">
@@ -641,7 +678,7 @@ export function ModelConfigSheet() {
         onCancel={() => setClearConfirmOpen(false)}
         onConfirm={() => {
           setClearConfirmOpen(false);
-          void clearLocalData();
+          void clearAllData();
         }}
       />
     </>

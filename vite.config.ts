@@ -9,6 +9,9 @@ const rootDirectory = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    include: ['openai', '@anthropic-ai/sdk'],
+  },
   resolve: {
     alias: {
       '@': path.resolve(rootDirectory, 'src'),

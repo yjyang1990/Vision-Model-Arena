@@ -18,11 +18,20 @@ export function HistoryPage() {
   const [runs, setRuns] = useState<PersistedRun[]>([]);
   const [loading, setLoading] = useState(true);
   const [clearOpen, setClearOpen] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setRuns(await historyRepository.listRuns());
-    setLoading(false);
+    setErrorMessage(null);
+    try {
+      setRuns(await historyRepository.listRuns());
+    } catch {
+      setErrorMessage('无法读取当前浏览器中的历史记录');
+    } finally {
+      setLoading(false);
+    }
   }, [historyRepository]);
 
   useEffect(() => {
@@ -30,19 +39,37 @@ export function HistoryPage() {
   }, [load]);
 
   async function clearHistory(): Promise<void> {
-    await historyRepository.clearHistory();
-    setClearOpen(false);
-    await load();
+    setBusy(true);
+    setErrorMessage(null);
+    try {
+      await historyRepository.clearHistory();
+      setClearOpen(false);
+      setStatusMessage('历史记录已清空');
+      await load();
+    } catch {
+      setErrorMessage('清空历史失败，请稍后重试');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function exportHistory(): Promise<void> {
-    const json = await historyRepository.exportHistory();
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `vision-model-arena-history-${new Date().toISOString().slice(0, 10)}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    setBusy(true);
+    setErrorMessage(null);
+    try {
+      const json = await historyRepository.exportHistory();
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `vision-model-arena-history-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setStatusMessage('历史记录已导出');
+    } catch {
+      setErrorMessage('导出历史失败，请稍后重试');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -53,18 +80,28 @@ export function HistoryPage() {
           <p className="mt-1 text-sm text-muted">当前浏览器最近 100 次运行，不保留原图</p>
         </div>
         <div className="flex gap-3">
-          <Button disabled={runs.length === 0} icon={<DownloadSimple size={19} />} onClick={() => void exportHistory()}>
+          <Button disabled={runs.length === 0 || busy} icon={<DownloadSimple size={19} />} onClick={() => void exportHistory()}>
             导出 JSON
           </Button>
-          <Button disabled={runs.length === 0} icon={<Trash size={19} />} variant="danger" onClick={() => setClearOpen(true)}>
+          <Button disabled={runs.length === 0 || busy} icon={<Trash size={19} />} variant="danger" onClick={() => setClearOpen(true)}>
             清空历史
           </Button>
         </div>
       </div>
 
+      {errorMessage && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[14px] bg-danger-soft px-4 py-3 text-sm text-danger" role="alert">
+          <span>{errorMessage}</span>
+          <Button className="ml-auto" onClick={() => void load()}>重试</Button>
+        </div>
+      )}
+      {statusMessage && <p className="mt-3 text-sm text-muted" role="status">{statusMessage}</p>}
+
       <section className="mt-7 overflow-hidden rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
         {loading ? (
           <div className="grid min-h-52 place-items-center text-muted">正在读取当前浏览器历史...</div>
+        ) : errorMessage && runs.length === 0 ? (
+          <div className="grid min-h-52 place-items-center px-6 text-center text-muted">历史记录暂时无法显示</div>
         ) : runs.length === 0 ? (
           <div className="grid min-h-56 place-items-center bg-surface-soft px-6 text-center">
             <div>

@@ -54,7 +54,7 @@ export class OpenAIAdapter implements VisionProviderAdapter {
             text: event.delta,
             atMs,
           };
-        } else if (event.type === 'response.completed') {
+        } else if (event.type === 'response.completed' || event.type === 'response.incomplete') {
           yield {
             type: 'model_usage',
             modelConfigId: input.config.id,
@@ -67,7 +67,10 @@ export class OpenAIAdapter implements VisionProviderAdapter {
           yield {
             type: 'model_completed',
             modelConfigId: input.config.id,
-            finishReason: event.response.status ?? null,
+            finishReason:
+              event.type === 'response.incomplete'
+                ? event.response.incomplete_details?.reason ?? 'incomplete'
+                : event.response.status ?? null,
             atMs,
           };
         } else if (event.type === 'response.failed' || event.type === 'error') {

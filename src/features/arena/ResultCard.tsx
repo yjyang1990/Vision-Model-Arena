@@ -5,12 +5,17 @@ import {
   Prohibit,
   Repeat,
 } from '@phosphor-icons/react';
+import { useState } from 'react';
 
 import { ModelOutput } from '@/components/ModelOutput';
 import { ProviderIcon } from '@/components/ProviderIcon';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/Button';
-import type { EvaluationValue, ModelResultState } from '@/core/arena/types';
+import {
+  isOutputTruncated,
+  type EvaluationValue,
+  type ModelResultState,
+} from '@/core/arena/types';
 import { formatCost, formatDuration, formatTokens } from '@/lib/format';
 
 interface ResultCardProps {
@@ -21,6 +26,7 @@ interface ResultCardProps {
 }
 
 export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCardProps) {
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const running =
     result.status === 'queued' ||
     result.status === 'connecting' ||
@@ -29,6 +35,16 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
     result.status === 'failed' ||
     result.status === 'timed_out' ||
     result.status === 'cancelled';
+  const truncated = isOutputTruncated(result.finishReason);
+
+  async function copyResult(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(result.text);
+      setCopyMessage('原文已复制');
+    } catch {
+      setCopyMessage('复制失败，请手动选择原文');
+    }
+  }
 
   return (
     <article className="flex min-h-[442px] min-w-0 flex-col rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]">
@@ -41,13 +57,13 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
           </div>
         </div>
         <div className="flex items-center gap-1">
-          {!running && !canRetry && (
+          {!running && result.text.length > 0 && (
             <button
               aria-label="复制原文"
               className="relative grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors before:absolute before:-inset-1 before:content-[''] hover:bg-accent-soft hover:text-accent"
               title="复制原文"
               type="button"
-              onClick={() => void navigator.clipboard.writeText(result.text)}
+              onClick={() => void copyResult()}
             >
               <ClipboardText aria-hidden="true" size={19} />
             </button>
@@ -79,8 +95,14 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
             Token 输入 / 输出: {formatTokens(result.usage.inputTokens, result.usage.outputTokens)}
           </span>
         </div>
+        {copyMessage && <p className="mb-2 text-xs text-muted" role="status">{copyMessage}</p>}
+        {truncated && (
+          <div className="mb-2 rounded-[14px] border border-warning/30 bg-warning-soft p-3 text-sm leading-6 text-warning" role="alert">
+            输出达到本轮 Token 上限，内容可能不完整。已保留当前原文。
+          </div>
+        )}
         {result.error ? (
-          <div className="rounded-[14px] border border-[#f1c2c6] bg-danger-soft p-3 text-sm leading-6 text-danger">
+          <div className="rounded-[14px] border border-[#f1c2c6] bg-danger-soft p-3 text-sm leading-6 text-danger" role="alert">
             <p className="font-medium">{result.error.code}</p>
             <p>{result.error.message}</p>
             {result.error.httpStatus !== null && <p>HTTP {result.error.httpStatus}</p>}
@@ -89,6 +111,7 @@ export function ResultCard({ result, onCancel, onRetry, onEvaluation }: ResultCa
           <ModelOutput
             className="max-h-[330px] min-h-36"
             emptyText={running ? '正在等待模型返回内容...' : '暂无输出'}
+            structured={result.status === 'succeeded'}
             text={result.text}
           />
         )}

@@ -4,6 +4,10 @@ import type { PromptPresetId } from '@/core/arena/presets';
 
 export type SupportedImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp';
 
+export const maxOutputTokenOptions = [2048, 4096, 8192] as const;
+export type MaxOutputTokens = (typeof maxOutputTokenOptions)[number];
+export const defaultMaxOutputTokens: MaxOutputTokens = 4096;
+
 export interface ImageRunSnapshot {
   mediaType: SupportedImageMediaType;
   dataUrl: string;
@@ -17,7 +21,7 @@ export interface ArenaRunSnapshot {
   prompt: string;
   presetId: PromptPresetId;
   presetVersion: number;
-  maxOutputTokens: number;
+  maxOutputTokens: MaxOutputTokens;
   models: NonSecretModelSnapshot[];
   startedAt: string;
 }
@@ -92,4 +96,14 @@ export interface ArenaState {
   results: Record<string, ModelResultState>;
   running: boolean;
   historyError: string | null;
+}
+
+const truncatedFinishReasons = new Set([
+  'max_tokens',
+  'max_output_tokens',
+  'length',
+]);
+
+export function isOutputTruncated(finishReason: string | null): boolean {
+  return finishReason !== null && truncatedFinishReasons.has(finishReason);
 }
