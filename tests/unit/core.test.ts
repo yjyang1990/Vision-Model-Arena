@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { arenaReducer, initialArenaState } from '@/core/arena/reducer';
-import { defaultPromptPreset, getPromptPreset } from '@/core/arena/presets';
+import {
+  defaultPromptPreset,
+  getPromptPreset,
+  promptPresets,
+} from '@/core/arena/presets';
 import {
   defaultMaxOutputTokens,
   isOutputTruncated,
@@ -27,10 +31,24 @@ describe('core contracts', () => {
     expect(snapshot.displayName).toBe('测试视觉模型');
   });
 
-  it('uses open image understanding as the default editable preset', () => {
+  it('keeps the built-in prompt presets versioned, grounded, and format-specific', () => {
     expect(defaultPromptPreset.id).toBe('open-understanding');
-    expect(getPromptPreset('ocr').prompt).toContain('所有清晰可见的文字');
-    expect(getPromptPreset('structured-extraction').prompt).toContain('JSON');
+    expect(promptPresets).toHaveLength(3);
+    expect(promptPresets.every((preset) => preset.version === 2)).toBe(true);
+    expect(promptPresets.every((preset) => preset.prompt.length <= 4000)).toBe(true);
+
+    const openUnderstanding = getPromptPreset('open-understanding').prompt;
+    expect(openUnderstanding).toContain('仅依据图片中真实可见的信息');
+    expect(openUnderstanding).toContain('区分可见事实与推断');
+
+    const ocr = getPromptPreset('ocr').prompt;
+    expect(ocr).toContain('不解释、不翻译、不总结');
+    expect(ocr).toContain('[无法辨认]');
+
+    const structuredExtraction = getPromptPreset('structured-extraction').prompt;
+    expect(structuredExtraction).toContain('JSON.parse');
+    expect(structuredExtraction).toContain('不要使用 Markdown 代码块');
+    expect(structuredExtraction).toContain('"content_type"');
   });
 
   it('keeps official provider presets complete and old provider values compatible', () => {

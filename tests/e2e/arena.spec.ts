@@ -10,6 +10,19 @@ const supportedViewports = [
   { width: 1536, height: 1024 },
 ];
 
+function jsonContainsExactString(json: string, expected: string): boolean {
+  function visit(value: unknown): boolean {
+    if (value === expected) return true;
+    if (Array.isArray(value)) return value.some(visit);
+    if (value !== null && typeof value === 'object') {
+      return Object.values(value).some(visit);
+    }
+    return false;
+  }
+
+  return visit(JSON.parse(json) as unknown);
+}
+
 async function seedConnectedConfigs(page: Page, includeThird = false): Promise<void> {
   await page.evaluate(async (withThird) => {
     const request = indexedDB.open('vision-model-arena', 1);
@@ -171,7 +184,7 @@ test('runs two providers with one image and prompt, then restores text-only hist
   await expect(page.getByText('OpenAI 已识别图片')).toBeVisible();
   await expect(page.getByText('Anthropic 已识别图片')).toBeVisible();
   await expect.poll(() => requests.length).toBe(2);
-  expect(requests.every((request) => request.body.includes(prompt))).toBe(true);
+  expect(requests.every((request) => jsonContainsExactString(request.body, prompt))).toBe(true);
   const sharedBase64 = requests
     .find((request) => request.url.includes('mock-openai'))
     ?.body.match(/data:image\/png;base64,([^"]+)/)?.[1];
@@ -237,7 +250,7 @@ test('runs two domestic official Chat providers with the same Base64 image and p
   await expect(page.getByText('千问已识别图片')).toBeVisible();
   await expect(page.getByText('MiniMax 已识别图片')).toBeVisible();
   await expect.poll(() => requests.length).toBe(2);
-  expect(requests.every((request) => request.body.includes(prompt))).toBe(true);
+  expect(requests.every((request) => jsonContainsExactString(request.body, prompt))).toBe(true);
   expect(requests.every((request) => request.url.endsWith('/chat/completions'))).toBe(true);
   expect(requests.every((request) => request.headers['x-stainless-lang'] === undefined)).toBe(true);
   const imagePayloads = requests.map(
