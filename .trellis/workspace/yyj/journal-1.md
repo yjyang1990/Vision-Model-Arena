@@ -151,3 +151,24 @@ Implemented first-use readiness guidance, controlled model picker, accessible mo
 ### Status
 
 [OK] **Completed**
+
+
+## Session 8: 模型官方默认价格与可编辑配置
+
+**Date**: 2026-08-22
+**Task**: 模型官方默认价格与可编辑配置
+**Branch**: `main`
+
+### Summary
+
+新增官方模型目录与默认输入输出价格，明确 USD/CNY 每 1M Tokens 单位，支持模型搜索自动匹配和自定义价格覆盖，并补齐存储迁移及单元、组件、端到端测试。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `74e491f` | (see git log) |
+
+### Status
+
+[OK] **Completed**
