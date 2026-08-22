@@ -88,3 +88,24 @@ Added browser-native direct vision API support for Qwen, MiniMax, Zhipu GLM, Dou
 ### Status
 
 [OK] **Completed**
+
+
+## Session 5: Mixed model JSON output parsing
+
+**Date**: 2026-08-22
+**Task**: Mixed model JSON output parsing
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Extract valid JSON objects or arrays from model prose and Markdown fences while preserving strict parsing, complexity limits, and complete raw output; added regression coverage and documented the parser contract.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5cc3e10` | (see git log) |
+
+### Status
+
+[OK] **Completed**
