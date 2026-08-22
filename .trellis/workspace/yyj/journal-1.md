@@ -109,3 +109,24 @@ Extract valid JSON objects or arrays from model prose and Markdown fences while 
 ### Status
 
 [OK] **Completed**
+
+
+## Session 6: Add DeepSeek vision provider
+
+**Date**: 2026-08-22
+**Task**: Add DeepSeek vision provider
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Added the official DeepSeek experimental vision preset using the existing browser-native OpenAI Chat adapter, documented the contract, and verified persistence, SSE keep-alive handling, E2E behavior, and static Vercel output.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0c0dfd3` | (see git log) |
+
+### Status
+
+[OK] **Completed**

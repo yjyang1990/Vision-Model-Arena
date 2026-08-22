@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 5
+- **Total Sessions**: 6
 - **Last Active**: 2026-08-22
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~111 | Active |
+| `journal-1.md` | ~132 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 6 | 2026-08-22 | Add DeepSeek vision provider | `0c0dfd3` | `codex/vision-model-arena` |
 | 5 | 2026-08-22 | Mixed model JSON output parsing | `5cc3e10` | `codex/vision-model-arena` |
 | 4 | 2026-08-22 | Official domestic provider direct API | `106e6ba` | `codex/vision-model-arena` |
 | 3 | 2026-08-22 | Arena quality and structured results | `f021b69` | `codex/vision-model-arena` |
