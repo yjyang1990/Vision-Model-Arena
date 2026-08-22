@@ -135,7 +135,7 @@ test('applies domestic official presets, clears a cross-origin key, and tests Mi
     {
       provider: 'doubao',
       baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
-      modelId: 'doubao-seed-2-0-pro-260215',
+      modelId: 'doubao-seed-2-1-pro-260628',
     },
     {
       provider: 'kimi',
