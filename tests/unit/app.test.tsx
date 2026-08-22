@@ -83,4 +83,67 @@ describe('application UI', () => {
     expect(preview.parentElement?.parentElement).toHaveClass('h-[290px]');
     fireEvent.load(preview);
   });
+
+  it('makes the first usable action explicit and exposes one upload control', async () => {
+    render(<App />);
+
+    expect(await screen.findByText('0 / 2 个模型已就绪')).toBeInTheDocument();
+    expect(screen.getByText('GPT-4.1 mini：尚未填写 API Key')).toBeInTheDocument();
+    expect(screen.getByText('Claude Sonnet：尚未填写 API Key')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '配置模型' })).toHaveClass('bg-accent');
+    expect(screen.getByRole('button', { name: '开始识别' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '开始识别' })).toHaveClass('bg-white');
+    expect(screen.getByText('图片：待选择；模型：已选择 0 / 2')).toBeInTheDocument();
+
+    const uploadInput = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(uploadInput).toHaveAttribute('hidden');
+    expect(uploadInput).toHaveAttribute('aria-hidden', 'true');
+    expect(uploadInput).toHaveAttribute('tabindex', '-1');
+    expect(screen.getAllByRole('button', { name: /选择图片或拖放到这里/ })).toHaveLength(1);
+    expect(screen.getByRole('link', { name: '历史记录' })).toHaveAttribute(
+      'aria-label',
+      '历史记录',
+    );
+    expect(screen.getByRole('link', { name: '视觉模型竞技场首页' })).toBeInTheDocument();
+  });
+
+  it('controls the model picker and isolates the application while configuration is open', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('0 / 2 个模型已就绪');
+
+    const trigger = screen.getByRole('button', { name: /添加模型/ });
+    await user.click(trigger);
+    const picker = screen.getByRole('dialog', { name: '选择比较模型' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(picker.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: '选择比较模型' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: '配置 GPT-4.1 mini' }));
+    expect(await screen.findByRole('dialog', { name: '模型与 API 配置' })).toBeInTheDocument();
+    const applicationContent = document.querySelector('[data-application-content]');
+    expect(applicationContent).toHaveAttribute('inert');
+    expect(applicationContent).toHaveAttribute('aria-hidden', 'true');
+
+    await user.click(screen.getByRole('button', { name: '关闭模型配置' }));
+    expect(applicationContent).not.toHaveAttribute('inert');
+    expect(applicationContent).not.toHaveAttribute('aria-hidden');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('offers a useful return action when history is empty', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: '上传图片' });
+
+    await user.click(screen.getByRole('link', { name: '历史记录' }));
+    expect(await screen.findByText('还没有运行记录')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '导出 JSON' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '清空历史' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: '开始一次对比' }));
+    expect(await screen.findByRole('heading', { name: '上传图片' })).toBeInTheDocument();
+  });
 });

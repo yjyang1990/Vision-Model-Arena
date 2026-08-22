@@ -21,6 +21,7 @@ export interface AppServicesValue extends ServiceInstances {
   reloadConfigs: () => Promise<void>;
   openConfigSheet: (id: string | null) => void;
   closeConfigSheet: () => void;
+  restoreConfigSheetFocus: () => void;
   clearLocalData: () => Promise<void>;
 }
 

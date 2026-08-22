@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   ClockCounterClockwise,
   DownloadSimple,
   ImageSquare,
@@ -79,14 +80,16 @@ export function HistoryPage() {
           <h1 className="text-2xl font-semibold">历史记录</h1>
           <p className="mt-1 text-sm text-muted">当前浏览器最近 100 次运行，不保留原图</p>
         </div>
-        <div className="flex gap-3">
-          <Button disabled={runs.length === 0 || busy} icon={<DownloadSimple size={19} />} onClick={() => void exportHistory()}>
-            导出 JSON
-          </Button>
-          <Button disabled={runs.length === 0 || busy} icon={<Trash size={19} />} variant="danger" onClick={() => setClearOpen(true)}>
-            清空历史
-          </Button>
-        </div>
+        {runs.length > 0 && (
+          <div className="flex gap-3">
+            <Button disabled={busy} icon={<DownloadSimple size={19} />} onClick={() => void exportHistory()}>
+              导出 JSON
+            </Button>
+            <Button disabled={busy} icon={<Trash size={19} />} variant="danger" onClick={() => setClearOpen(true)}>
+              清空历史
+            </Button>
+          </div>
+        )}
       </div>
 
       {errorMessage && (
@@ -105,9 +108,16 @@ export function HistoryPage() {
         ) : runs.length === 0 ? (
           <div className="grid min-h-56 place-items-center bg-surface-soft px-6 text-center">
             <div>
-              <ClockCounterClockwise className="mx-auto text-accent" size={34} />
+              <ClockCounterClockwise aria-hidden="true" className="mx-auto text-accent" size={34} />
               <p className="mt-3 font-medium">还没有运行记录</p>
               <p className="mt-1 text-sm text-muted">完成一次多模型比较后会自动保存结果文本</p>
+              <Link
+                className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-accent bg-accent px-5 font-medium text-white transition-colors hover:border-accent-hover hover:bg-accent-hover"
+                to="/"
+              >
+                开始一次对比
+                <ArrowRight aria-hidden="true" size={18} />
+              </Link>
             </div>
           </div>
         ) : (

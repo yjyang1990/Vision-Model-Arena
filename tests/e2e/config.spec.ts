@@ -11,13 +11,53 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto('/');
     await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
-    await page.getByRole('button', { name: /模型接入|配置/ }).click();
+    const opener = page.getByRole('button', { name: '模型接入', exact: true });
+    await opener.click();
     const sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
     await expect(sheet.getByRole('button', { name: '关闭模型配置' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: '保存配置' })).toBeVisible();
+    const applicationContent = page.locator('[data-application-content]');
+    await expect(applicationContent).toHaveAttribute('inert', '');
+    await expect(applicationContent).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.getByRole('link', { name: '历史记录' })).toHaveCount(0);
+    await page.keyboard.press('Shift+Tab');
+    expect(
+      await page.evaluate(() => document.activeElement?.closest('aside')?.getAttribute('aria-label')),
+    ).toBe('模型与 API 配置');
+    await page.mouse.click(viewport.width - 100, 34);
+    await expect(page).toHaveURL('/');
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+    if (viewport.width < 640) {
+      await expect(sheet).toBeVisible();
+      await page.keyboard.press('Tab');
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('aside')?.getAttribute('aria-label')),
+      ).toBe('模型与 API 配置');
+      await sheet.getByRole('button', { name: '关闭模型配置' }).click();
+    } else {
+      await expect(sheet).toBeHidden();
+    }
+    await expect(applicationContent).not.toHaveAttribute('inert', '');
+    await expect(opener).toBeFocused();
   });
 }
+
+test('isolates the configuration sheet while a nested confirmation is open', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await page.getByRole('button', { name: /模型接入/ }).click();
+  const sheet = page.locator('aside[aria-label="模型与 API 配置"]');
+  const deleteButton = sheet.getByRole('button', { name: '删除 GPT-4.1 mini' });
+  await deleteButton.click();
+
+  await expect(sheet).toHaveAttribute('inert', '');
+  await expect(sheet).toHaveAttribute('aria-hidden', 'true');
+  await expect(page.getByRole('alertdialog', { name: '确认删除模型？' })).toBeVisible();
+  await page.getByRole('button', { name: '取消' }).click();
+  await expect(sheet).not.toHaveAttribute('inert', '');
+  await expect(sheet).not.toHaveAttribute('aria-hidden', 'true');
+  await expect(deleteButton).toBeFocused();
+});
 
 test('saves a masked key, performs a visual connection test, and persists a third model', async ({
   page,

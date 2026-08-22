@@ -12,7 +12,7 @@
   "assignee": "yyj",
   "createdAt": "2026-08-21",
   "completedAt": null,
-  "branch": null,
+  "branch": "codex/qwen-ui-refinement",
   "base_branch": "main",
   "worktree_path": null,
   "commit": null,

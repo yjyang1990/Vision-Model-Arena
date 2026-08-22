@@ -1,7 +1,6 @@
 import {
   CheckCircle,
   ImageSquare,
-  Plus,
   Prohibit,
   Repeat,
   Trash,
@@ -37,6 +36,7 @@ import {
 } from '@/core/arena/presets';
 import { getModelReadiness } from '@/core/model-config';
 import { ArenaOrchestrator } from '@/features/arena/orchestrator';
+import { ModelPicker } from '@/features/arena/ModelPicker';
 import { formatFileSize, validateImageBytes } from '@/lib/image';
 import { ResultCard } from '@/features/arena/ResultCard';
 
@@ -48,6 +48,7 @@ export function ArenaPage() {
     adapters,
     historyRepository,
     openConfigSheet,
+    reloadConfigs,
   } = useAppServices();
   const [arenaState, dispatch] = useReducer(arenaReducer, initialArenaState);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -112,6 +113,13 @@ export function ArenaPage() {
     config,
     readiness: getModelReadiness(config),
   }));
+  const configReadiness = configs.map((config) => ({
+    config,
+    readiness: getModelReadiness(config),
+  }));
+  const readyConfigCount = configReadiness.filter(({ readiness }) => readiness.ready).length;
+  const firstUnreadyConfig = configReadiness.find(({ readiness }) => !readiness.ready)?.config;
+  const needsModelConfiguration = !configsLoading && !configsError && readyConfigCount < 2;
   const allReady = selectedReadiness.every(({ readiness }) => readiness.ready);
   const canRun =
     file !== null &&
@@ -208,24 +216,36 @@ export function ArenaPage() {
     }
   }
 
-  const readinessMessage = (() => {
-    if (!file) return '请先选择一张图片';
-    if (!imageReady) return imageError ?? '正在验证图片是否可解码';
-    if (selectedConfigs.length < 2) return '请至少选择两个模型';
+  const imageReadinessMessage = !file
+    ? '图片：待选择'
+    : imageReady
+      ? '图片：已就绪'
+      : `图片：${imageError ?? '正在验证是否可解码'}`;
+  const modelReadinessMessage = (() => {
+    if (selectedConfigs.length < 2) {
+      return `模型：已选择 ${selectedConfigs.length} / 2`;
+    }
     const blocked = selectedReadiness.find(({ readiness }) => !readiness.ready);
-    if (blocked) return `${blocked.config.displayName}：${blocked.readiness.reason}`;
-    return `预计上行约 ${formatFileSize((file.size * 4 * selectedConfigs.length) / 3)}`;
+    if (blocked) return `模型：${blocked.config.displayName} ${blocked.readiness.reason}`;
+    return `模型：${selectedConfigs.length} 个已就绪`;
   })();
+  const readinessMessage = `${imageReadinessMessage}；${modelReadinessMessage}${
+    file && imageReady && selectedConfigs.length >= 2 && allReady
+      ? `；预计上行约 ${formatFileSize((file.size * 4 * selectedConfigs.length) / 3)}`
+      : ''
+  }`;
 
   return (
     <main className="mx-auto max-w-[1536px] px-4 py-7 sm:px-6 sm:py-8">
       <section className="grid gap-4 lg:grid-cols-[minmax(310px,0.95fr)_minmax(0,2fr)] xl:grid-cols-[477px_minmax(0,1fr)] xl:gap-[18px]">
-        <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="min-w-0 rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h1 className="text-xl font-semibold">上传图片</h1>
           <input
             ref={fileInputRef}
             accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
+            aria-hidden="true"
+            hidden
+            tabIndex={-1}
             type="file"
             onChange={handleFileInput}
           />
@@ -297,12 +317,39 @@ export function ArenaPage() {
           {imageError && <p className="mt-2 text-sm text-danger" role="alert">{imageError}</p>}
         </div>
 
-        <div className="rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="min-w-0 rounded-[var(--radius-card)] border border-line bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h2 className="text-xl font-semibold">识别配置</h2>
           <div className="mt-4">
-            <label className="text-sm font-semibold" htmlFor="model-picker">
-              选择模型
-            </label>
+            <p className="text-sm font-semibold">选择模型</p>
+            {needsModelConfiguration && (
+              <div className="mt-3 rounded-[18px] bg-accent-soft p-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{readyConfigCount} / 2 个模型已就绪</p>
+                  <p className="mt-1 text-sm leading-6 text-muted">
+                    {configReadiness.length === 0
+                      ? '当前还没有模型配置，请先新增并完成连接测试。'
+                      : '开始比较前，请完成至少两个支持图片的模型配置与连接测试。'}
+                  </p>
+                  {configReadiness.length > 0 && (
+                    <ul className="mt-2 space-y-1 text-xs leading-5 text-warning">
+                      {configReadiness
+                        .filter(({ readiness }) => !readiness.ready)
+                        .slice(0, 2)
+                        .map(({ config, readiness }) => (
+                          <li key={config.id}>{config.displayName}：{readiness.reason}</li>
+                        ))}
+                    </ul>
+                  )}
+                </div>
+                <Button
+                  className="mt-3 w-full sm:mt-0 sm:w-auto"
+                  variant="primary"
+                  onClick={() => openConfigSheet(firstUnreadyConfig?.id ?? null)}
+                >
+                  配置模型
+                </Button>
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               {selectedConfigs.map((config) => (
                 <span
@@ -322,60 +369,22 @@ export function ArenaPage() {
                   </button>
                 </span>
               ))}
-              <details className="relative" id="model-picker">
-                <summary className="inline-flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-full border border-line-strong bg-white px-5 font-medium transition-colors hover:border-accent hover:text-accent">
-                  <Plus aria-hidden="true" size={18} /> 添加模型
-                </summary>
-                <div className="absolute left-0 z-10 mt-2 w-72 rounded-[18px] border border-line bg-white p-2 shadow-[var(--shadow-float)]">
-                  {configs.map((config) => {
-                    const readiness = getModelReadiness(config);
-                    return (
-                      <div className="rounded-[10px] px-2 py-1.5 hover:bg-accent-soft" key={config.id}>
-                        <label className={`flex min-h-11 items-center gap-3 ${readiness.ready ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
-                          <input
-                            checked={selectedIds.includes(config.id)}
-                            disabled={!readiness.ready}
-                            type="checkbox"
-                            onChange={(event) =>
-                              setSelectedIds((current) =>
-                                event.target.checked
-                                  ? [...current, config.id]
-                                  : current.filter((id) => id !== config.id),
-                              )
-                            }
-                          />
-                          <ProviderIcon provider={config.provider} size="small" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm">{config.displayName}</span>
-                            <span className={readiness.ready ? 'text-xs text-success' : 'text-xs text-warning'}>
-                              {readiness.reason}
-                            </span>
-                          </span>
-                        </label>
-                        {!readiness.ready && (
-                          <button
-                            className="ml-8 min-h-11 text-xs font-semibold text-accent hover:underline"
-                            type="button"
-                            onClick={() => openConfigSheet(config.id)}
-                          >
-                            前往配置
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                  <Button
-                    className="mt-2 w-full"
-                    icon={<Plus size={18} />}
-                    onClick={() => openConfigSheet(null)}
-                  >
-                    新增配置
-                  </Button>
-                </div>
-              </details>
+              <ModelPicker
+                configs={configs}
+                selectedIds={selectedIds}
+                onConfigure={openConfigSheet}
+                onSelectionChange={setSelectedIds}
+              />
             </div>
             {configsLoading && <p className="mt-2 text-sm text-muted">正在读取本地配置...</p>}
-            {configsError && <p className="mt-2 text-sm text-danger" role="alert">{configsError}</p>}
+            {configsError && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-danger" role="alert">
+                <span>{configsError}</span>
+                <Button className="px-3" size="compact" onClick={() => void reloadConfigs()}>
+                  重新读取
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="mt-4">
@@ -456,7 +465,7 @@ export function ArenaPage() {
               <Button
                 className="min-h-12 min-w-36"
                 disabled={!canRun}
-                variant="primary"
+                variant={canRun ? 'primary' : 'secondary'}
                 onClick={() => void startRun()}
               >
                 开始识别

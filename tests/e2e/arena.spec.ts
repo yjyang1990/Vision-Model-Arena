@@ -385,6 +385,14 @@ test('renders three-model JSON results with local table controls and persisted s
   await page.locator('section a').first().click();
   await expect(page.getByText('最大输出 Token：8192')).toBeVisible();
   await expect(page.getByText('内容可能不完整')).toBeVisible();
+  for (const viewport of supportedViewports) {
+    await page.setViewportSize(viewport);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      ),
+    ).toBe(false);
+  }
 });
 
 test('cancels one model and retries it from the original snapshot', async ({ page }) => {
@@ -438,12 +446,26 @@ test('cancels one model and retries it from the original snapshot', async ({ pag
 test('keeps unready models visible with a reason and direct configuration action', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
-  await page.getByText('添加模型', { exact: true }).click();
-  await expect(page.getByRole('checkbox', { name: /GPT-4.1 mini.*尚未填写 API Key/ })).toBeDisabled();
-  await page.getByRole('button', { name: '前往配置' }).first().click();
+  await expect(page.getByText('0 / 2 个模型已就绪')).toBeVisible();
+  await expect(page.getByText('GPT-4.1 mini：尚未填写 API Key')).toBeVisible();
+  await expect(page.getByRole('button', { name: '配置模型' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '开始识别' })).toBeDisabled();
+
+  const trigger = page.getByRole('button', { name: /添加模型/ });
+  await trigger.click();
+  const picker = page.getByRole('dialog', { name: '选择比较模型' });
+  await expect(picker.getByRole('checkbox')).toHaveCount(0);
+  await picker.getByRole('button', { name: '配置 GPT-4.1 mini' }).click();
   const sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByLabel('显示名称')).toHaveValue('GPT-4.1 mini');
+  await sheet.getByRole('button', { name: '关闭模型配置' }).click();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 for (const viewport of supportedViewports) {
@@ -453,6 +475,15 @@ for (const viewport of supportedViewports) {
     await expect(page.getByRole('heading', { name: '上传图片' })).toBeVisible();
     await expect(page.getByRole('heading', { name: '识别配置' })).toBeVisible();
     await expect(page.getByRole('button', { name: '开始识别' })).toBeVisible();
+    const trigger = page.getByRole('button', { name: /添加模型/ });
+    await trigger.click();
+    const picker = page.getByRole('dialog', { name: '选择比较模型' });
+    await expect(picker).toBeVisible();
+    const bounds = await picker.boundingBox();
+    if (!bounds) throw new Error('模型选择浮层没有可见边界');
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    await page.keyboard.press('Escape');
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
