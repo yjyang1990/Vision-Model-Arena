@@ -11,6 +11,19 @@ import { openArenaDatabase } from '@/infrastructure/storage/database';
 import { HistoryRepository } from '@/infrastructure/storage/history-repository';
 import { createModelConfig } from '@/../tests/helpers';
 
+function createAdapterRegistry(adapter: VisionProviderAdapter): ProviderAdapterRegistry {
+  return {
+    openai: adapter,
+    anthropic: adapter,
+    qwen: adapter,
+    minimax: adapter,
+    zhipu: adapter,
+    doubao: adapter,
+    kimi: adapter,
+    'openai-chat': adapter,
+  };
+}
+
 describe('ArenaOrchestrator', () => {
   it('encodes once, starts models concurrently, preserves shared input, and isolates failure', async () => {
     const calls: ProviderRunInput[] = [];
@@ -59,7 +72,7 @@ describe('ArenaOrchestrator', () => {
       },
       testConnection: vi.fn(),
     };
-    const adapters: ProviderAdapterRegistry = { openai: adapter, anthropic: adapter };
+    const adapters = createAdapterRegistry(adapter);
     const history = new HistoryRepository(
       openArenaDatabase(`orchestrator-test-${crypto.randomUUID()}`),
     );
@@ -123,7 +136,7 @@ describe('ArenaOrchestrator', () => {
       openArenaDatabase(`orchestrator-timeout-${crypto.randomUUID()}`),
     );
     const orchestrator = new ArenaOrchestrator({
-      adapters: { openai: adapter, anthropic: adapter },
+      adapters: createAdapterRegistry(adapter),
       historyRepository: history,
       timeoutMs: 10,
       encodeImage: () =>
@@ -192,7 +205,7 @@ describe('ArenaOrchestrator', () => {
       testConnection: vi.fn(),
     };
     const orchestrator = new ArenaOrchestrator({
-      adapters: { openai: adapter, anthropic: adapter },
+      adapters: createAdapterRegistry(adapter),
       historyRepository: new HistoryRepository(
         openArenaDatabase(`orchestrator-overlap-${crypto.randomUUID()}`),
       ),

@@ -59,6 +59,26 @@ describe('IndexedDB repositories', () => {
     expect(providerChanged.lastTestedAt).toBeNull();
   });
 
+  it('persists a domestic provider without changing the IndexedDB schema', async () => {
+    const { modelConfigs } = createRepositories();
+    const saved = await modelConfigs.save(
+      createModelConfig({
+        id: 'qwen-config',
+        provider: 'qwen',
+        displayName: '通义千问 VL',
+        baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        origin: 'https://dashscope.aliyuncs.com',
+        modelId: 'qwen3-vl-plus',
+      }),
+    );
+
+    expect(await modelConfigs.get(saved.id)).toMatchObject({
+      provider: 'qwen',
+      apiKey: 'test-secret-key-123456',
+      modelId: 'qwen3-vl-plus',
+    });
+  });
+
   it('keeps only the newest 100 runs and removes associated oldest results', async () => {
     const { history } = createRepositories();
     const config = createModelConfig();

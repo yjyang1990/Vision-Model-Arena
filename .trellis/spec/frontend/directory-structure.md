@@ -13,7 +13,7 @@ src/
 │   ├── history/            # Local history list and detail
 │   └── model-config/       # Configuration sheet and form
 ├── infrastructure/
-│   ├── providers/          # OpenAI/Anthropic SDK adapters
+│   ├── providers/          # SDK adapters and native Chat Completions adapter
 │   ├── security/           # Endpoint normalization and policy
 │   └── storage/            # IndexedDB database and repositories
 ├── lib/                    # Small UI-independent browser utilities

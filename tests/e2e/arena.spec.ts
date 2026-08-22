@@ -79,6 +79,57 @@ async function seedConnectedConfigs(page: Page, includeThird = false): Promise<v
   }, includeThird);
 }
 
+async function seedConnectedChatConfigs(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const request = indexedDB.open('vision-model-arena', 1);
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('无法打开测试 IndexedDB'));
+    });
+    const transaction = database.transaction('modelConfigs', 'readwrite');
+    const store = transaction.objectStore('modelConfigs');
+    const now = new Date().toISOString();
+    for (const config of [
+      {
+        id: 'qwen-chat',
+        provider: 'qwen',
+        displayName: '通义千问 Mock',
+        baseUrl: 'https://mock-qwen.example/compatible-mode/v1',
+        origin: 'https://mock-qwen.example',
+        apiKey: 'e2e-qwen-secret-key',
+        modelId: 'qwen3-vl-plus',
+        createdAt: '2026-08-21T00:00:00.000Z',
+      },
+      {
+        id: 'minimax-chat',
+        provider: 'minimax',
+        displayName: 'MiniMax Mock',
+        baseUrl: 'https://mock-minimax.example/v1',
+        origin: 'https://mock-minimax.example',
+        apiKey: 'e2e-minimax-secret-key',
+        modelId: 'MiniMax-M3',
+        createdAt: '2026-08-21T00:00:01.000Z',
+      },
+    ]) {
+      store.put({
+        ...config,
+        supportsVision: true,
+        enabled: true,
+        lastConnectionStatus: 'connected',
+        lastTestedAt: now,
+        pricing: null,
+        updatedAt: now,
+      });
+    }
+    await new Promise<void>((resolve, reject) => {
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () =>
+        reject(transaction.error ?? new Error('无法写入测试模型配置'));
+    });
+    database.close();
+  });
+}
+
 test('runs two providers with one image and prompt, then restores text-only history', async ({ page }) => {
   const requests: Array<{ url: string; body: string }> = [];
   await page.route('https://mock-openai.example/**', async (route) => {
@@ -136,6 +187,68 @@ test('runs two providers with one image and prompt, then restores text-only hist
   await page.locator('section a').first().click();
   await expect(page.getByText('OpenAI 已识别图片')).toBeVisible();
   await expect(page.getByText('原图未保留，刷新后不能重试')).toBeVisible();
+});
+
+test('runs two domestic official Chat providers with the same Base64 image and prompt', async ({
+  page,
+}) => {
+  const requests: Array<{ url: string; body: string; headers: Record<string, string> }> = [];
+  await page.route('https://mock-qwen.example/**', async (route) => {
+    requests.push({
+      url: route.request().url(),
+      body: route.request().postData() ?? '',
+      headers: route.request().headers(),
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body:
+        'data: {"choices":[{"delta":{"content":"千问已识别图片"},"finish_reason":null}]}\n\n' +
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":5}}\n\n' +
+        'data: [DONE]\n\n',
+    });
+  });
+  await page.route('https://mock-minimax.example/**', async (route) => {
+    requests.push({
+      url: route.request().url(),
+      body: route.request().postData() ?? '',
+      headers: route.request().headers(),
+    });
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body:
+        'data: {"choices":[{"delta":{"content":"MiniMax 已识别图片"},"finish_reason":null}]}\n\n' +
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n' +
+        'data: [DONE]\n\n',
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await seedConnectedChatConfigs(page);
+  await page.reload();
+  await page.locator('input[type="file"]').setInputFiles(validPngFile);
+  const prompt = await page.getByLabel('统一识别指令').inputValue();
+  await page.getByRole('button', { name: '开始识别' }).click();
+
+  await expect(page.getByText('千问已识别图片')).toBeVisible();
+  await expect(page.getByText('MiniMax 已识别图片')).toBeVisible();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests.every((request) => request.body.includes(prompt))).toBe(true);
+  expect(requests.every((request) => request.url.endsWith('/chat/completions'))).toBe(true);
+  expect(requests.every((request) => request.headers['x-stainless-lang'] === undefined)).toBe(true);
+  const imagePayloads = requests.map(
+    (request) => request.body.match(/data:image\/png;base64,([^"}]+)/)?.[1],
+  );
+  expect(imagePayloads[0]).toBeTruthy();
+  expect(imagePayloads[0]).toBe(imagePayloads[1]);
+  expect(await page.locator('article h3').allTextContents()).toEqual([
+    '通义千问 Mock',
+    'MiniMax Mock',
+  ]);
 });
 
 test('isolates a no-response provider failure from a successful sibling model', async ({ page }) => {

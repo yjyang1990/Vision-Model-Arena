@@ -44,7 +44,7 @@ source map, known test key, or credential-shaped `VITE_*` value.
 | --- | --- |
 | Pure reducer/formatter/schema | Focused Vitest unit test |
 | IndexedDB behavior | fake-indexeddb repository test with persisted assertions |
-| Provider request/stream mapping | SDK contract fixture and header/body assertions |
+| Provider request/stream mapping | Provider contract fixture and Header/body assertions |
 | Cross-provider orchestration | concurrency/failure/retry unit test plus core E2E flow |
 | UI interaction or regression | Testing Library or Playwright regression |
 | Responsive/design change | Playwright checks at 375, 768, 1024, 1440, and 1536x1024 plus visual review |

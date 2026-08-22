@@ -1,6 +1,17 @@
 import { z } from 'zod';
 
-export const providerKindSchema = z.enum(['openai', 'anthropic']);
+import { providerPresets } from '@/core/provider-presets';
+
+export const providerKindSchema = z.enum([
+  'openai',
+  'anthropic',
+  'qwen',
+  'minimax',
+  'zhipu',
+  'doubao',
+  'kimi',
+  'openai-chat',
+]);
 export type ProviderKind = z.infer<typeof providerKindSchema>;
 
 export const connectionStatusSchema = z.enum([
@@ -113,15 +124,17 @@ export function toNonSecretModelSnapshot(config: ModelConfig): NonSecretModelSna
 }
 
 export function createDefaultModelConfigs(now = new Date().toISOString()): ModelConfig[] {
+  const openai = providerPresets.openai;
+  const anthropic = providerPresets.anthropic;
   return [
     {
       id: 'preset-openai',
       provider: 'openai',
-      displayName: 'GPT-4.1 mini',
-      baseUrl: 'https://api.openai.com/v1',
+      displayName: openai.defaultDisplayName,
+      baseUrl: openai.defaultBaseUrl,
       origin: 'https://api.openai.com',
       apiKey: '',
-      modelId: 'gpt-4.1-mini',
+      modelId: openai.defaultModelId,
       supportsVision: true,
       enabled: true,
       lastConnectionStatus: null,
@@ -133,11 +146,11 @@ export function createDefaultModelConfigs(now = new Date().toISOString()): Model
     {
       id: 'preset-anthropic',
       provider: 'anthropic',
-      displayName: 'Claude Sonnet',
-      baseUrl: 'https://api.anthropic.com',
+      displayName: anthropic.defaultDisplayName,
+      baseUrl: anthropic.defaultBaseUrl,
       origin: 'https://api.anthropic.com',
       apiKey: '',
-      modelId: 'claude-sonnet-4-6',
+      modelId: anthropic.defaultModelId,
       supportsVision: true,
       enabled: true,
       lastConnectionStatus: null,

@@ -8,7 +8,12 @@ import {
   maxOutputTokenOptions,
 } from '@/core/arena/types';
 import { calculateCost } from '@/core/pricing';
-import { getModelReadiness, toNonSecretModelSnapshot } from '@/core/model-config';
+import {
+  getModelReadiness,
+  providerKindSchema,
+  toNonSecretModelSnapshot,
+} from '@/core/model-config';
+import { providerPresetGroups, providerPresets } from '@/core/provider-presets';
 import { detectImageMediaType, validateImageBytes } from '@/lib/image';
 import { createModelConfig, createRunSnapshot } from '@/../tests/helpers';
 
@@ -26,6 +31,21 @@ describe('core contracts', () => {
     expect(defaultPromptPreset.id).toBe('open-understanding');
     expect(getPromptPreset('ocr').prompt).toContain('所有清晰可见的文字');
     expect(getPromptPreset('structured-extraction').prompt).toContain('JSON');
+  });
+
+  it('keeps official provider presets complete and old provider values compatible', () => {
+    expect(providerKindSchema.parse('openai')).toBe('openai');
+    expect(providerKindSchema.parse('anthropic')).toBe('anthropic');
+    expect(providerPresetGroups[0]?.providers).toEqual([
+      'qwen',
+      'minimax',
+      'zhipu',
+      'doubao',
+      'kimi',
+    ]);
+    expect(providerPresets.qwen.defaultBaseUrl).toContain('dashscope.aliyuncs.com');
+    expect(providerPresets.minimax.defaultModelId).toBe('MiniMax-M3');
+    expect(providerPresets.kimi.protocol).toBe('openai-chat');
   });
 
   it('keeps output options and truncation reasons explicit', () => {

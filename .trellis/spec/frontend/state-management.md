@@ -69,6 +69,11 @@ evaluations keyPath=resultId, indexes=runId,updatedAt
   API Key, model ID, and vision support; editing any of those fields immediately makes the result
   stale. Saving may persist the tested status only while that exact connection contract still
   matches.
+- Official Qwen, MiniMax, Zhipu, Doubao, and Kimi configurations share the native OpenAI Chat
+  Completions adapter. Its explicit request Header allowlist is Authorization and Content-Type;
+  browser SDK-specific `x-stainless-*` Headers are forbidden for these compatible endpoints.
+- Provider presets supply an editable Base URL and model ID. Changing provider to a different or
+  invalid Origin clears the draft API Key before connection testing can dispatch a request.
 - No environment key is required. Credential-shaped `VITE_*` values are forbidden.
 
 ### 4. Validation & Error Matrix
@@ -101,8 +106,8 @@ evaluations keyPath=resultId, indexes=runId,updatedAt
 
 - Unit: reducer terminal-state rules, fixed order, whitelist projection, nullable cost, endpoint
   normalization, error classification, one image encode, retry overlap, timeout, and 101st-run prune.
-- Contract: OpenAI data URL, Anthropic Base64 and direct-browser header, stream deltas, cumulative
-  usage, authentication headers, and secret redaction.
+- Contract: OpenAI data URL, Anthropic Base64 and direct-browser header, native Chat data URL,
+  split SSE frames, completion/usage events, authentication Header allowlists, and secret redaction.
 - E2E: same prompt/image to two origins, sibling failure isolation, connection test, masked key and
   refresh persistence, testing a complete unsaved draft, invalidating stale test results,
   undecodable-image blocking, history restoration, and supported viewports.

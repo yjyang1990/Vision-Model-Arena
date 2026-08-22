@@ -17,11 +17,17 @@ import { z } from 'zod';
 import { useAppServices } from '@/app/services-context';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import type { ConnectionStatus, ModelConfig } from '@/core/model-config';
+import {
+  providerKindSchema,
+  type ConnectionStatus,
+  type ModelConfig,
+  type ProviderKind,
+} from '@/core/model-config';
+import { providerPresetGroups, providerPresets } from '@/core/provider-presets';
 import { normalizeEndpoint } from '@/infrastructure/security/endpoints';
 
 const formSchema = z.object({
-  provider: z.enum(['openai', 'anthropic']),
+  provider: providerKindSchema,
   displayName: z.string().trim().min(1, '请输入显示名称').max(80),
   baseUrl: z.string().trim().min(1, '请输入 API Base URL'),
   apiKey: z.string(),
@@ -129,7 +135,9 @@ export function ModelConfigSheet() {
   const filteredConfigs = useMemo(
     () =>
       configs.filter((config) =>
-        `${config.displayName} ${config.modelId}`.toLowerCase().includes(search.toLowerCase()),
+        `${config.displayName} ${config.modelId} ${providerPresets[config.provider].label}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
       ),
     [configs, search],
   );
@@ -158,6 +166,7 @@ export function ModelConfigSheet() {
     formMessage ?? '',
   );
   const baseUrlRegistration = register('baseUrl');
+  const providerRegistration = register('provider');
 
   useLayoutEffect(() => {
     if (editingConfig) {
@@ -310,6 +319,37 @@ export function ModelConfigSheet() {
     }
   }
 
+  function applyProviderPreset(provider: ProviderKind): void {
+    const preset = providerPresets[provider];
+    let previousOrigin: string | null = null;
+    let nextOrigin: string | null = null;
+    try {
+      previousOrigin = normalizeEndpoint(getValues('baseUrl')).origin;
+    } catch {
+      // Invalid current drafts cannot retain a connection contract.
+    }
+    try {
+      nextOrigin = normalizeEndpoint(preset.defaultBaseUrl).origin;
+    } catch {
+      // The custom preset intentionally starts with a blank Base URL.
+    }
+    const shouldClearKey =
+      getValues('apiKey').length > 0 &&
+      (nextOrigin === null || previousOrigin === null || previousOrigin !== nextOrigin);
+
+    setValue('provider', provider, { shouldDirty: true, shouldValidate: true });
+    setValue('displayName', preset.defaultDisplayName, { shouldDirty: true });
+    setValue('baseUrl', preset.defaultBaseUrl, { shouldDirty: true, shouldValidate: true });
+    setValue('modelId', preset.defaultModelId, { shouldDirty: true, shouldValidate: true });
+    setValue('supportsVision', true, { shouldDirty: true });
+    if (shouldClearKey) setValue('apiKey', '', { shouldDirty: true });
+    setConnectionStatus(null);
+    setTestedConnectionKey(null);
+    setTestedAt(null);
+    setOriginChanged(shouldClearKey);
+    setFormMessage(null);
+  }
+
   function handleBaseUrlBlur(): void {
     if (!editingConfig) return;
     try {
@@ -378,7 +418,7 @@ export function ModelConfigSheet() {
         <header className="flex items-start justify-between border-b border-line px-6 pb-4 pt-6">
           <div>
             <h2 className="text-xl font-semibold">模型与 API 配置</h2>
-            <p className="mt-2 text-sm text-muted">添加 OpenAI 或 Anthropic 视觉模型</p>
+            <p className="mt-2 text-sm text-muted">添加官方平台或自定义视觉模型</p>
           </div>
           <button
             ref={closeButtonRef}
@@ -465,12 +505,26 @@ export function ModelConfigSheet() {
             <label className="block text-sm font-medium">
               服务商
               <select
+                aria-describedby="provider-help"
                 className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
-                {...register('provider')}
+                {...providerRegistration}
+                onChange={(event) =>
+                  applyProviderPreset(providerKindSchema.parse(event.currentTarget.value))
+                }
               >
-                <option value="openai">OpenAI</option>
-                <option value="anthropic">Anthropic</option>
+                {providerPresetGroups.map((group) => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.providers.map((provider) => (
+                      <option key={provider} value={provider}>
+                        {providerPresets[provider].label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
+              <span className="mt-1 block text-xs font-normal leading-5 text-muted" id="provider-help">
+                {providerPresets[watchedProvider].protocolLabel} · 接口地址和模型名称可编辑
+              </span>
             </label>
             <label className="block text-sm font-medium">
               显示名称

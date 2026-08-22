@@ -88,3 +88,77 @@ test('saves a masked key, performs a visual connection test, and persists a thir
   );
   await expect(page.getByText(/可信设备/)).toHaveCount(0);
 });
+
+test('applies domestic official presets, clears a cross-origin key, and tests MiniMax via native Chat', async ({
+  page,
+}) => {
+  let requestUrl = '';
+  let requestBody = '';
+  let requestHeaders: Record<string, string> = {};
+  await page.route('https://api.minimaxi.com/**', async (route) => {
+    requestUrl = route.request().url();
+    requestBody = route.request().postData() ?? '';
+    requestHeaders = route.request().headers();
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      headers: { 'access-control-allow-origin': '*' },
+      body:
+        'data: {"choices":[{"delta":{"content":"连接正常"},"finish_reason":null}]}\n\n' +
+        'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2}}\n\n' +
+        'data: [DONE]\n\n',
+    });
+  });
+
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await page.getByRole('button', { name: /模型接入/ }).click();
+  const sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
+  await sheet.getByRole('button', { name: '新增模型' }).click();
+  const provider = sheet.getByLabel('服务商');
+  const key = sheet.locator('#model-api-key');
+  const baseUrl = sheet.locator('#base-url');
+  const modelId = sheet.locator('#model-id');
+
+  await key.fill('must-not-cross-origin');
+  await provider.selectOption('qwen');
+  await expect(key).toHaveValue('');
+  await expect(baseUrl).toHaveValue('https://dashscope.aliyuncs.com/compatible-mode/v1');
+  await expect(modelId).toHaveValue('qwen3-vl-plus');
+
+  for (const preset of [
+    {
+      provider: 'zhipu',
+      baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
+      modelId: 'glm-4.6v',
+    },
+    {
+      provider: 'doubao',
+      baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
+      modelId: 'doubao-seed-2-0-pro-260215',
+    },
+    {
+      provider: 'kimi',
+      baseUrl: 'https://api.moonshot.cn/v1',
+      modelId: 'kimi-k2.6',
+    },
+    {
+      provider: 'minimax',
+      baseUrl: 'https://api.minimaxi.com/v1',
+      modelId: 'MiniMax-M3',
+    },
+  ]) {
+    await provider.selectOption(preset.provider);
+    await expect(baseUrl).toHaveValue(preset.baseUrl);
+    await expect(modelId).toHaveValue(preset.modelId);
+  }
+
+  await key.fill('minimax-e2e-secret-key');
+  await sheet.getByRole('button', { name: '测试连接' }).click();
+  await expect(sheet.getByText('连接成功').first()).toBeVisible();
+  expect(requestUrl).toBe('https://api.minimaxi.com/v1/chat/completions');
+  expect(requestHeaders.authorization).toBe('Bearer minimax-e2e-secret-key');
+  expect(requestHeaders['x-stainless-lang']).toBeUndefined();
+  expect(requestBody).toContain('MiniMax-M3');
+  expect(requestBody).toContain('data:image/png;base64,');
+});
