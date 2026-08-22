@@ -1,0 +1,124 @@
+@import 'tailwindcss';
+
+:root {
+  color-scheme: light;
+  font-family:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --app: #ffffff;
+  --surface: #ffffff;
+  --surface-soft: #f7f8fc;
+  --ink: #1d1d1f;
+  --muted: #686b76;
+  --line: #ebecef;
+  --line-strong: #d8dae3;
+  --accent: #082dff;
+  --accent-hover: #0624d8;
+  --accent-soft: #eef1ff;
+  --success: #14804a;
+  --success-soft: #edf9f2;
+  --warning: #a95d08;
+  --warning-soft: #fff7e9;
+  --danger: #c9363e;
+  --danger-soft: #fff1f2;
+  --radius-card: 20px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 3px rgb(22 24 35 / 0.04);
+  --shadow-float: 0 20px 60px rgb(22 24 35 / 0.14);
+  --layer-header: 20;
+  --layer-overlay: 40;
+  --layer-sheet: 50;
+}
+
+@theme inline {
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-surface-soft: var(--surface-soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--app);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100dvh;
+  margin: 0;
+  background: var(--app);
+  color: var(--ink);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 3px solid rgb(8 45 255 / 0.24);
+  outline-offset: 3px;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+button:not(:disabled),
+[role='button'],
+summary {
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    background-color 150ms ease;
+}
+
+::selection {
+  background: rgb(8 45 255 / 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

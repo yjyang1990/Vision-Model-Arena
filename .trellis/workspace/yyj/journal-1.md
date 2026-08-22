@@ -4,3 +4,129 @@
 > Started: 2026-08-21
 
 ---
+
+
+## Session 1: Implement browser-only vision model arena
+
+**Date**: 2026-08-21
+**Task**: Implement browser-only vision model arena
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Implemented and verified a Vercel Hobby-compatible browser-only vision model arena with IndexedDB configuration, OpenAI and Anthropic Base64 image adapters, prompt presets, concurrent comparison, history, responsive reference-aligned UI, CI, and deployment documentation. Kept the task in progress pending GitHub push, Vercel deployment, and real-key smoke testing.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5cee0be` | (see git log) |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 2: Refine Vision Model Arena UI and configuration testing
+
+**Date**: 2026-08-21
+**Task**: Refine Vision Model Arena UI and configuration testing
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Improved high-fidelity arena UI, enabled testing unsaved model drafts, added modal focus management and regression coverage, and verified browser-only functionality and production build.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `716c638` | (see git log) |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 3: Arena quality and structured results
+
+**Date**: 2026-08-22
+**Task**: Arena quality and structured results
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Implemented model readiness, output token limits and truncation handling, structured JSON tables, resilient async feedback, lazy loading, accessibility improvements, and expanded unit/contract/E2E coverage.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f021b69` | (see git log) |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 4: Official domestic provider direct API
+
+**Date**: 2026-08-22
+**Task**: Official domestic provider direct API
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Added browser-native direct vision API support for Qwen, MiniMax, Zhipu GLM, Doubao, and Kimi with presets, SSE parsing, safe errors, IndexedDB compatibility, UI updates, documentation, and automated tests.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `106e6ba` | (see git log) |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 5: Mixed model JSON output parsing
+
+**Date**: 2026-08-22
+**Task**: Mixed model JSON output parsing
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Extract valid JSON objects or arrays from model prose and Markdown fences while preserving strict parsing, complexity limits, and complete raw output; added regression coverage and documented the parser contract.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5cc3e10` | (see git log) |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 6: Add DeepSeek vision provider
+
+**Date**: 2026-08-22
+**Task**: Add DeepSeek vision provider
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Added the official DeepSeek experimental vision preset using the existing browser-native OpenAI Chat adapter, documented the contract, and verified persistence, SSE keep-alive handling, E2E behavior, and static Vercel output.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0c0dfd3` | (see git log) |
+
+### Status
+
+[OK] **Completed**

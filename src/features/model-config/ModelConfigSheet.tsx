@@ -1,0 +1,740 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  CheckCircle,
+  CircleNotch,
+  Eye,
+  EyeSlash,
+  MagnifyingGlass,
+  Plus,
+  Power,
+  Trash,
+  X,
+} from '@phosphor-icons/react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+
+import { useAppServices } from '@/app/services-context';
+import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import {
+  providerKindSchema,
+  type ConnectionStatus,
+  type ModelConfig,
+  type ProviderKind,
+} from '@/core/model-config';
+import { providerPresetGroups, providerPresets } from '@/core/provider-presets';
+import { normalizeEndpoint } from '@/infrastructure/security/endpoints';
+
+const formSchema = z.object({
+  provider: providerKindSchema,
+  displayName: z.string().trim().min(1, '请输入显示名称').max(80),
+  baseUrl: z.string().trim().min(1, '请输入 API Base URL'),
+  apiKey: z.string(),
+  modelId: z.string().trim().min(1, '请输入模型 ID').max(160),
+  supportsVision: z.boolean(),
+  enabled: z.boolean(),
+  pricingEnabled: z.boolean(),
+  inputPerMillion: z.number().nonnegative(),
+  outputPerMillion: z.number().nonnegative(),
+  currency: z.string().trim().max(8),
+  pricingVersion: z.string().trim().max(80),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+const blankValues: FormValues = {
+  provider: 'openai',
+  displayName: '',
+  baseUrl: 'https://api.openai.com/v1',
+  apiKey: '',
+  modelId: '',
+  supportsVision: true,
+  enabled: true,
+  pricingEnabled: false,
+  inputPerMillion: 0,
+  outputPerMillion: 0,
+  currency: 'USD',
+  pricingVersion: '',
+};
+
+const connectionLabels: Record<ConnectionStatus, string> = {
+  connected: '连接成功',
+  invalid_key: 'API Key 无效',
+  cors_blocked: '端点明确拒绝 CORS',
+  cors_or_network: 'CORS 或网络不可区分错误',
+  protocol_mismatch: '协议不兼容',
+  model_unavailable: '模型不可用',
+  rate_limited: '请求频率受限',
+  timeout: '连接测试超时',
+};
+
+function toFormValues(config: ModelConfig): FormValues {
+  return {
+    provider: config.provider,
+    displayName: config.displayName,
+    baseUrl: config.baseUrl,
+    apiKey: config.apiKey,
+    modelId: config.modelId,
+    supportsVision: config.supportsVision,
+    enabled: config.enabled,
+    pricingEnabled: config.pricing !== null,
+    inputPerMillion: config.pricing?.inputPerMillion ?? 0,
+    outputPerMillion: config.pricing?.outputPerMillion ?? 0,
+    currency: config.pricing?.currency ?? 'USD',
+    pricingVersion: config.pricing?.version ?? '',
+  };
+}
+
+function connectionContractKey(
+  config: Pick<ModelConfig, 'provider' | 'baseUrl' | 'apiKey' | 'modelId' | 'supportsVision'>,
+): string {
+  let baseUrl = config.baseUrl.trim();
+  try {
+    baseUrl = normalizeEndpoint(baseUrl).baseUrl;
+  } catch {
+    // Keep the raw value so an invalid edit cannot inherit a previous test result.
+  }
+  return JSON.stringify([
+    config.provider,
+    baseUrl,
+    config.apiKey,
+    config.modelId.trim(),
+    config.supportsVision,
+  ]);
+}
+
+export function ModelConfigSheet() {
+  const {
+    configs,
+    configSheetOpen,
+    editingConfigId,
+    closeConfigSheet,
+    openConfigSheet,
+    reloadConfigs,
+    modelConfigRepository,
+    adapters,
+    clearLocalData,
+  } = useAppServices();
+  const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [showKey, setShowKey] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus | null>(null);
+  const [testedConnectionKey, setTestedConnectionKey] = useState<string | null>(null);
+  const [testedAt, setTestedAt] = useState<string | null>(null);
+  const [formMessage, setFormMessage] = useState<string | null>(null);
+  const [originChanged, setOriginChanged] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ModelConfig | null>(null);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const editingConfig = configs.find((config) => config.id === editingConfigId) ?? null;
+  const filteredConfigs = useMemo(
+    () =>
+      configs.filter((config) =>
+        `${config.displayName} ${config.modelId} ${providerPresets[config.provider].label}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+      ),
+    [configs, search],
+  );
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    getValues,
+    watch,
+    formState: { errors, isDirty },
+  } = useForm<FormValues>({ resolver: zodResolver(formSchema), defaultValues: blankValues });
+  const pricingEnabled = watch('pricingEnabled');
+  const [watchedProvider, watchedBaseUrl, watchedApiKey, watchedModelId, watchedSupportsVision] =
+    watch(['provider', 'baseUrl', 'apiKey', 'modelId', 'supportsVision']);
+  const currentConnectionKey = connectionContractKey({
+    provider: watchedProvider,
+    baseUrl: watchedBaseUrl,
+    apiKey: watchedApiKey,
+    modelId: watchedModelId,
+    supportsVision: watchedSupportsVision,
+  });
+  const visibleConnectionStatus =
+    testedConnectionKey === currentConnectionKey ? connectionStatus : null;
+  const formMessageIsError = /失败|无法|错误|无效|不可用|未能|超时|不兼容|受限|拒绝|请输入/.test(
+    formMessage ?? '',
+  );
+  const baseUrlRegistration = register('baseUrl');
+  const providerRegistration = register('provider');
+
+  useLayoutEffect(() => {
+    if (editingConfig) {
+      reset(toFormValues(editingConfig));
+      setConnectionStatus(editingConfig.lastConnectionStatus);
+      setTestedConnectionKey(connectionContractKey(editingConfig));
+      setTestedAt(editingConfig.lastTestedAt);
+    } else {
+      reset(blankValues);
+      setConnectionStatus(null);
+      setTestedConnectionKey(null);
+      setTestedAt(null);
+    }
+    setShowKey(false);
+    setOriginChanged(false);
+  }, [editingConfig, reset]);
+
+  useEffect(() => {
+    if (configSheetOpen) setFormMessage(null);
+  }, [configSheetOpen]);
+
+  useEffect(() => {
+    if (!configSheetOpen) return;
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const modalLayers = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'));
+      if (modalLayers.at(-1) !== sheetRef.current) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeConfigSheet();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        sheetRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    closeButtonRef.current?.focus();
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = '';
+      window.removeEventListener('keydown', handleKeyDown);
+      previousFocusRef.current?.focus();
+    };
+  }, [closeConfigSheet, configSheetOpen]);
+
+  function buildConfig(values: FormValues, existing: ModelConfig | null): ModelConfig {
+    const endpoint = normalizeEndpoint(values.baseUrl);
+    const now = new Date().toISOString();
+    return {
+      id: existing?.id ?? crypto.randomUUID(),
+      provider: values.provider,
+      displayName: values.displayName.trim(),
+      baseUrl: endpoint.baseUrl,
+      origin: endpoint.origin,
+      apiKey: values.apiKey,
+      modelId: values.modelId.trim(),
+      supportsVision: values.supportsVision,
+      enabled: values.enabled,
+      lastConnectionStatus: existing?.lastConnectionStatus ?? null,
+      lastTestedAt: existing?.lastTestedAt ?? null,
+      pricing: values.pricingEnabled
+        ? {
+            inputPerMillion: values.inputPerMillion,
+            outputPerMillion: values.outputPerMillion,
+            currency: values.currency || 'USD',
+            version: values.pricingVersion || '用户配置',
+          }
+        : null,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+  }
+
+  async function saveConfig(values: FormValues): Promise<void> {
+    setSaving(true);
+    setFormMessage(null);
+    try {
+      const candidate = buildConfig(values, editingConfig);
+      let saved = await modelConfigRepository.save(candidate);
+      if (
+        connectionStatus &&
+        testedAt &&
+        testedConnectionKey === connectionContractKey(candidate)
+      ) {
+        saved = await modelConfigRepository.updateConnectionStatus(
+          saved.id,
+          connectionStatus,
+          testedAt,
+        );
+      }
+      await reloadConfigs();
+      openConfigSheet(saved.id);
+      reset(toFormValues(saved));
+      setConnectionStatus(saved.lastConnectionStatus);
+      setOriginChanged(false);
+      setFormMessage('配置已保存到当前浏览器');
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : '配置保存失败');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function testConnection(values: FormValues): Promise<void> {
+    if (values.apiKey.length === 0) {
+      setFormMessage('请输入 API Key 后再测试连接');
+      return;
+    }
+    setTesting(true);
+    setFormMessage(null);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 30_000);
+    try {
+      const candidate = buildConfig(values, editingConfig);
+      const result = await adapters[candidate.provider].testConnection(
+        candidate,
+        controller.signal,
+      );
+      const status = result.status ?? 'protocol_mismatch';
+      const testedAtValue = new Date().toISOString();
+      if (editingConfig && !isDirty) {
+        await modelConfigRepository.updateConnectionStatus(editingConfig.id, status, testedAtValue);
+        await reloadConfigs();
+      }
+      setConnectionStatus(status);
+      setTestedConnectionKey(connectionContractKey(candidate));
+      setTestedAt(testedAtValue);
+      setFormMessage(connectionLabels[status]);
+    } catch {
+      setConnectionStatus('protocol_mismatch');
+      setFormMessage('连接测试未能完成');
+    } finally {
+      window.clearTimeout(timer);
+      setTesting(false);
+    }
+  }
+
+  function applyProviderPreset(provider: ProviderKind): void {
+    const preset = providerPresets[provider];
+    let previousOrigin: string | null = null;
+    let nextOrigin: string | null = null;
+    try {
+      previousOrigin = normalizeEndpoint(getValues('baseUrl')).origin;
+    } catch {
+      // Invalid current drafts cannot retain a connection contract.
+    }
+    try {
+      nextOrigin = normalizeEndpoint(preset.defaultBaseUrl).origin;
+    } catch {
+      // The custom preset intentionally starts with a blank Base URL.
+    }
+    const shouldClearKey =
+      getValues('apiKey').length > 0 &&
+      (nextOrigin === null || previousOrigin === null || previousOrigin !== nextOrigin);
+
+    setValue('provider', provider, { shouldDirty: true, shouldValidate: true });
+    setValue('displayName', preset.defaultDisplayName, { shouldDirty: true });
+    setValue('baseUrl', preset.defaultBaseUrl, { shouldDirty: true, shouldValidate: true });
+    setValue('modelId', preset.defaultModelId, { shouldDirty: true, shouldValidate: true });
+    setValue('supportsVision', true, { shouldDirty: true });
+    if (shouldClearKey) setValue('apiKey', '', { shouldDirty: true });
+    setConnectionStatus(null);
+    setTestedConnectionKey(null);
+    setTestedAt(null);
+    setOriginChanged(shouldClearKey);
+    setFormMessage(null);
+  }
+
+  function handleBaseUrlBlur(): void {
+    if (!editingConfig) return;
+    try {
+      const nextOrigin = normalizeEndpoint(getValues('baseUrl')).origin;
+      if (nextOrigin !== editingConfig.origin) {
+        if (getValues('apiKey') === editingConfig.apiKey) setValue('apiKey', '', { shouldDirty: true });
+        setConnectionStatus(null);
+        setOriginChanged(true);
+      }
+    } catch {
+      setOriginChanged(false);
+    }
+  }
+
+  async function deleteConfig(): Promise<void> {
+    if (!deleteTarget) return;
+    setFormMessage(null);
+    try {
+      await modelConfigRepository.delete(deleteTarget.id);
+      setDeleteTarget(null);
+      await reloadConfigs();
+      openConfigSheet(null);
+      setFormMessage('配置已删除');
+    } catch {
+      setDeleteTarget(null);
+      setFormMessage('删除配置失败，请稍后重试');
+    }
+  }
+
+  async function toggleConfigEnabled(config: ModelConfig): Promise<void> {
+    setFormMessage(null);
+    try {
+      await modelConfigRepository.save({ ...config, enabled: !config.enabled });
+      await reloadConfigs();
+      setFormMessage(config.enabled ? '配置已停用' : '配置已启用');
+    } catch (error) {
+      setFormMessage(error instanceof Error ? error.message : '无法更新配置状态');
+    }
+  }
+
+  async function clearAllData(): Promise<void> {
+    setFormMessage(null);
+    try {
+      await clearLocalData();
+      setFormMessage('全部本地数据已清除');
+    } catch {
+      setFormMessage('清除本地数据失败，请稍后重试');
+    }
+  }
+
+  if (!configSheetOpen) return null;
+
+  return (
+    <>
+      <div
+        className="fixed inset-0 z-[var(--layer-overlay)] bg-[#151722]/20 backdrop-blur-[1px] sm:right-[424px]"
+        onClick={closeConfigSheet}
+      />
+      <aside
+        ref={sheetRef}
+        aria-label="模型与 API 配置"
+        aria-modal="true"
+        className="fixed inset-y-0 right-0 z-[var(--layer-sheet)] flex w-full flex-col overflow-hidden bg-white shadow-[var(--shadow-float)] sm:bottom-0 sm:top-[68px] sm:w-[424px] sm:rounded-l-[24px]"
+        role="dialog"
+      >
+        <header className="flex items-start justify-between border-b border-line px-6 pb-4 pt-6">
+          <div>
+            <h2 className="text-xl font-semibold">模型与 API 配置</h2>
+            <p className="mt-2 text-sm text-muted">添加官方平台或自定义视觉模型</p>
+          </div>
+          <button
+            ref={closeButtonRef}
+            aria-label="关闭模型配置"
+            className="grid size-11 place-items-center rounded-full hover:bg-surface-soft hover:text-accent"
+            type="button"
+            onClick={closeConfigSheet}
+          >
+            <X aria-hidden="true" size={23} />
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto px-6 pb-5 pt-4">
+          <div className="flex items-stretch gap-2" aria-label="已配置模型">
+            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-[14px] bg-surface-soft p-1">
+              {filteredConfigs.map((config) => (
+                <button
+                  aria-label={`${config.displayName} ${config.modelId}`}
+                  aria-pressed={config.id === editingConfigId}
+                  className={`min-h-11 min-w-28 flex-1 truncate rounded-[10px] px-3 text-sm font-medium transition-colors ${
+                    config.id === editingConfigId
+                      ? 'bg-white text-accent shadow-[var(--shadow-card)]'
+                      : 'hover:bg-white/70 hover:text-accent'
+                  }`}
+                  key={config.id}
+                  title={`${config.displayName} · ${
+                    config.enabled
+                      ? config.lastConnectionStatus
+                        ? connectionLabels[config.lastConnectionStatus]
+                        : '未测试'
+                      : '已停用'
+                  }`}
+                  type="button"
+                  onClick={() => {
+                    setFormMessage(null);
+                    openConfigSheet(config.id);
+                  }}
+                >
+                  {config.displayName}
+                </button>
+              ))}
+              <button
+                aria-label="新增模型"
+                className="min-h-11 min-w-28 flex-1 rounded-[10px] px-3 text-sm font-medium transition-colors hover:bg-white/70 hover:text-accent"
+                type="button"
+                onClick={() => {
+                  setFormMessage(null);
+                  openConfigSheet(null);
+                }}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Plus aria-hidden="true" size={17} /> 新增
+                </span>
+              </button>
+            </div>
+            {configs.length > 3 && (
+              <button
+                aria-label="搜索模型"
+                aria-pressed={searchOpen}
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-surface-soft text-muted hover:border-accent hover:text-accent"
+                type="button"
+                onClick={() => setSearchOpen((current) => !current)}
+              >
+                <MagnifyingGlass aria-hidden="true" size={18} />
+              </button>
+            )}
+          </div>
+          {searchOpen && (
+            <div className="relative mt-3">
+              <MagnifyingGlass className="pointer-events-none absolute left-3 top-3.5 text-muted" size={17} />
+              <input
+                aria-label="搜索模型配置"
+                autoFocus
+                className="min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft pl-10 pr-3"
+                id="config-search"
+                placeholder="搜索名称或模型 ID"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+          )}
+
+          <form className="mt-[18px] space-y-[18px]" id="model-config-form" onSubmit={handleSubmit(saveConfig)}>
+            <label className="block text-sm font-medium">
+              服务商
+              <select
+                aria-describedby="provider-help"
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                {...providerRegistration}
+                onChange={(event) =>
+                  applyProviderPreset(providerKindSchema.parse(event.currentTarget.value))
+                }
+              >
+                {providerPresetGroups.map((group) => (
+                  <optgroup key={group.id} label={group.label}>
+                    {group.providers.map((provider) => (
+                      <option key={provider} value={provider}>
+                        {providerPresets[provider].label}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs font-normal leading-5 text-muted" id="provider-help">
+                {providerPresets[watchedProvider].protocolLabel} · 接口地址和模型名称可编辑
+              </span>
+            </label>
+            <label className="block text-sm font-medium">
+              显示名称
+              <input
+                aria-describedby={errors.displayName ? 'display-name-error' : undefined}
+                aria-invalid={errors.displayName ? 'true' : 'false'}
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                id="display-name"
+                {...register('displayName')}
+              />
+              {errors.displayName && <span className="mt-1 block text-xs text-danger" id="display-name-error">{errors.displayName.message}</span>}
+            </label>
+            <label className="block text-sm font-medium">
+              <span className="flex items-center justify-between gap-3">
+                <span>API Base URL</span>
+                <span className="max-w-56 truncate text-xs font-normal text-muted">
+                  Origin: {(() => {
+                    try {
+                      return normalizeEndpoint(watch('baseUrl')).origin;
+                    } catch {
+                      return '等待有效 HTTPS 地址';
+                    }
+                  })()}
+                </span>
+              </span>
+              <input
+                aria-describedby={errors.baseUrl ? 'base-url-error' : undefined}
+                aria-invalid={errors.baseUrl ? 'true' : 'false'}
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                id="base-url"
+                {...baseUrlRegistration}
+                inputMode="url"
+                onBlur={(event) => {
+                  void baseUrlRegistration.onBlur(event);
+                  handleBaseUrlBlur();
+                }}
+              />
+              {errors.baseUrl && <span className="mt-1 block text-xs text-danger" id="base-url-error">{errors.baseUrl.message}</span>}
+            </label>
+            {originChanged && (
+              <p className="text-xs leading-5 text-warning">Origin 已变化，旧 API Key 已清除，请重新输入并测试连接。</p>
+            )}
+            <div className="block text-sm font-medium">
+              <label htmlFor="model-api-key">API Key</label>
+              <span className="relative mt-2 block">
+                <input
+                  autoComplete="off"
+                  className="min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3 pr-12"
+                  id="model-api-key"
+                  type={showKey ? 'text' : 'password'}
+                  {...register('apiKey')}
+                />
+                <button
+                  aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
+                  className="absolute right-1 top-0 grid size-11 place-items-center text-muted hover:text-accent"
+                  type="button"
+                  onClick={() => setShowKey((current) => !current)}
+                >
+                  {showKey ? <EyeSlash size={19} /> : <Eye size={19} />}
+                </button>
+              </span>
+            </div>
+            <label className="block text-sm font-medium">
+              模型 ID
+              <input
+                aria-describedby={errors.modelId ? 'model-id-error' : undefined}
+                aria-invalid={errors.modelId ? 'true' : 'false'}
+                className="mt-2 min-h-11 w-full rounded-[var(--radius-control)] border border-transparent bg-surface-soft px-3"
+                id="model-id"
+                {...register('modelId')}
+              />
+              {errors.modelId && <span className="mt-1 block text-xs text-danger" id="model-id-error">{errors.modelId.message}</span>}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input
+                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform checked:bg-accent checked:after:translate-x-4"
+                  type="checkbox"
+                  {...register('supportsVision')}
+                />
+                支持图片输入
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                <input
+                  className="relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:size-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform checked:bg-accent checked:after:translate-x-4"
+                  type="checkbox"
+                  {...register('enabled')}
+                />
+                启用配置
+              </label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                aria-busy={testing}
+                disabled={saving || testing}
+                icon={testing ? <CircleNotch className="animate-spin" size={18} /> : undefined}
+                onClick={() => void handleSubmit(testConnection)()}
+              >
+                {testing ? '测试中...' : '测试连接'}
+              </Button>
+              {visibleConnectionStatus && (
+                <span className={visibleConnectionStatus === 'connected' ? 'inline-flex items-center gap-1.5 text-sm text-success' : 'text-sm text-warning'}>
+                  {visibleConnectionStatus === 'connected' && <CheckCircle size={18} />}
+                  {connectionLabels[visibleConnectionStatus]}
+                </span>
+              )}
+              {editingConfig && (
+                <div className="ml-auto flex items-center gap-1">
+                  <button
+                    aria-label={`${editingConfig.enabled ? '停用' : '启用'} ${editingConfig.displayName}`}
+                    className={`grid size-11 place-items-center rounded-full hover:bg-accent-soft hover:text-accent ${
+                      editingConfig.enabled ? 'text-success' : 'text-muted'
+                    }`}
+                    title={editingConfig.enabled ? '停用配置' : '启用配置'}
+                    type="button"
+                    onClick={() => void toggleConfigEnabled(editingConfig)}
+                  >
+                    <Power aria-hidden="true" size={18} />
+                  </button>
+                  <button
+                    aria-label={`删除 ${editingConfig.displayName}`}
+                    className="grid size-11 place-items-center rounded-full text-muted hover:bg-danger-soft hover:text-danger"
+                    type="button"
+                    onClick={() => setDeleteTarget(editingConfig)}
+                  >
+                    <Trash aria-hidden="true" size={18} />
+                  </button>
+                </div>
+              )}
+            </div>
+            {isDirty && editingConfig && <p className="text-xs text-muted">可以先测试当前填写内容，保存后配置才会用于正式识别。</p>}
+            {formMessage && (
+              <p
+                className={formMessageIsError ? 'text-sm text-danger' : 'text-sm text-muted'}
+                role={formMessageIsError ? 'alert' : 'status'}
+              >
+                {formMessage}
+              </p>
+            )}
+
+            <details className="rounded-[14px] bg-surface-soft">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium">
+                Token 价格（可选）
+                <span className="text-xs font-normal text-muted">{pricingEnabled ? '已启用' : '未配置'}</span>
+              </summary>
+              <div className="border-t border-line p-3">
+                <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" {...register('pricingEnabled')} /> 配置 Token 价格
+                </label>
+                {pricingEnabled && (
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <label className="text-xs font-medium">
+                      输入 / 百万 Token
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" step="0.0001" type="number" {...register('inputPerMillion', { valueAsNumber: true })} />
+                    </label>
+                    <label className="text-xs font-medium">
+                      输出 / 百万 Token
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" step="0.0001" type="number" {...register('outputPerMillion', { valueAsNumber: true })} />
+                    </label>
+                    <label className="text-xs font-medium">
+                      币种
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" {...register('currency')} />
+                    </label>
+                    <label className="text-xs font-medium">
+                      价格版本
+                      <input className="mt-1 min-h-11 w-full rounded-[10px] border border-line bg-white px-2" {...register('pricingVersion')} />
+                    </label>
+                  </div>
+                )}
+              </div>
+            </details>
+          </form>
+
+          <div className="mt-8 border-t border-line pt-5">
+            <Button variant="danger" onClick={() => setClearConfirmOpen(true)}>
+              清除全部本地数据
+            </Button>
+            <p className="mt-2 text-xs leading-5 text-muted">将删除模型配置、API Key 和历史记录。</p>
+          </div>
+        </div>
+
+        <footer className="grid grid-cols-2 gap-3 border-t border-line px-6 py-4 sm:pb-8 sm:pt-[18px]">
+          <Button className="sm:min-h-[50px]" onClick={closeConfigSheet}>取消</Button>
+          <Button className="sm:min-h-[50px]" disabled={saving} form="model-config-form" type="submit" variant="primary">
+            {saving ? '保存中...' : '保存配置'}
+          </Button>
+        </footer>
+      </aside>
+
+      <ConfirmDialog
+        danger
+        confirmLabel="删除模型"
+        description={`删除 ${deleteTarget?.displayName ?? '该模型'} 后，其 API Key 将同时从当前浏览器移除，已有历史快照不受影响。`}
+        open={deleteTarget !== null}
+        title="确认删除模型？"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => void deleteConfig()}
+      />
+      <ConfirmDialog
+        danger
+        confirmLabel="清除全部"
+        description="模型配置、API Key 和历史记录都会从当前浏览器删除。内置空白模板会重新创建。"
+        open={clearConfirmOpen}
+        title="清除全部本地数据？"
+        onCancel={() => setClearConfirmOpen(false)}
+        onConfirm={() => {
+          setClearConfirmOpen(false);
+          void clearAllData();
+        }}
+      />
+    </>
+  );
+}
