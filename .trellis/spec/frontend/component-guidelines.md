@@ -74,6 +74,53 @@ styling.
 - Streaming uses a throttled status summary in `aria-live`; never announce every token.
 - Preserve the global `:focus-visible` ring and reduced-motion override.
 
+### Convention: Capture a modal opener before applying `inert`
+
+**What**: The shared action that opens a modal records `document.activeElement` synchronously before
+the application background becomes `inert`. Dialog cleanup restores that element when it is still
+connected, otherwise it focuses a stable `[data-config-sheet-fallback]` control.
+
+**Why**: Chromium may deactivate a focused descendant as soon as an ancestor becomes `inert`. A
+dialog effect that captures focus after the modal state renders can therefore record `body` instead
+of the real opener.
+
+```tsx
+const openSheet = () => {
+  openerRef.current = document.activeElement instanceof HTMLElement
+    ? document.activeElement
+    : null;
+  setOpen(true);
+};
+
+// On cleanup, after the background is interactive again:
+const opener = openerRef.current;
+if (opener?.isConnected) opener.focus();
+else document.querySelector<HTMLElement>('[data-config-sheet-fallback]')?.focus();
+```
+
+Tests must assert background `inert`/`aria-hidden`, cyclic Tab behavior, backdrop isolation, nested
+modal isolation, and focus restoration in Chromium rather than relying only on jsdom.
+
+### Common Mistake: Scrollable content expands a CSS Grid track
+
+**Symptom**: Empty pages fit at 375px, but an uploaded filename or populated wide JSON table makes
+`document.documentElement.scrollWidth` exceed `clientWidth`.
+
+**Cause**: Grid children default to an automatic minimum inline size. An inner `overflow-x-auto`
+container cannot shrink the outer Grid item by itself.
+
+**Fix**: Put `min-w-0` on the direct Grid card/item and keep horizontal scrolling on the innermost
+table/output container.
+
+```tsx
+<section className="grid gap-4 lg:grid-cols-2">
+  <article className="min-w-0">{/* inner overflow-x-auto output */}</article>
+</section>
+```
+
+**Prevention**: Responsive tests must use populated long-name and wide-table fixtures at every
+supported viewport and assert page-level `scrollWidth <= clientWidth`.
+
 ## Common Mistake: Treating a Magic Header as a Valid Image
 
 **Symptom**: a broken file with a PNG signature enables the run action.

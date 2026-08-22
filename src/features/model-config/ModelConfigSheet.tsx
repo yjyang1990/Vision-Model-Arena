@@ -15,9 +15,11 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { useAppServices } from '@/app/services-context';
+import { ProviderIcon } from '@/components/ProviderIcon';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import {
+  getModelReadiness,
   providerKindSchema,
   type ConnectionStatus,
   type ModelConfig,
@@ -112,6 +114,7 @@ export function ModelConfigSheet() {
     closeConfigSheet,
     openConfigSheet,
     reloadConfigs,
+    restoreConfigSheetFocus,
     modelConfigRepository,
     adapters,
     clearLocalData,
@@ -130,7 +133,6 @@ export function ModelConfigSheet() {
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
   const editingConfig = configs.find((config) => config.id === editingConfigId) ?? null;
   const filteredConfigs = useMemo(
     () =>
@@ -165,6 +167,7 @@ export function ModelConfigSheet() {
   const formMessageIsError = /失败|无法|错误|无效|不可用|未能|超时|不兼容|受限|拒绝|请输入/.test(
     formMessage ?? '',
   );
+  const nestedDialogOpen = deleteTarget !== null || clearConfirmOpen;
   const baseUrlRegistration = register('baseUrl');
   const providerRegistration = register('provider');
 
@@ -190,8 +193,6 @@ export function ModelConfigSheet() {
 
   useEffect(() => {
     if (!configSheetOpen) return;
-    previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKeyDown = (event: KeyboardEvent) => {
       const modalLayers = Array.from(document.querySelectorAll<HTMLElement>('[aria-modal="true"]'));
       if (modalLayers.at(-1) !== sheetRef.current) return;
@@ -209,6 +210,11 @@ export function ModelConfigSheet() {
       if (focusable.length === 0) return;
       const first = focusable[0]!;
       const last = focusable[focusable.length - 1]!;
+      if (!sheetRef.current?.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -223,9 +229,9 @@ export function ModelConfigSheet() {
     return () => {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
-      previousFocusRef.current?.focus();
+      restoreConfigSheetFocus();
     };
-  }, [closeConfigSheet, configSheetOpen]);
+  }, [closeConfigSheet, configSheetOpen, restoreConfigSheetFocus]);
 
   function buildConfig(values: FormValues, existing: ModelConfig | null): ModelConfig {
     const endpoint = normalizeEndpoint(values.baseUrl);
@@ -405,14 +411,17 @@ export function ModelConfigSheet() {
   return (
     <>
       <div
-        className="fixed inset-0 z-[var(--layer-overlay)] bg-[#151722]/20 backdrop-blur-[1px] sm:right-[424px]"
+        aria-hidden="true"
+        className="fixed inset-0 z-[var(--layer-overlay)] bg-[#151722]/20 backdrop-blur-[1px]"
         onClick={closeConfigSheet}
       />
       <aside
         ref={sheetRef}
+        aria-hidden={nestedDialogOpen ? 'true' : undefined}
         aria-label="模型与 API 配置"
-        aria-modal="true"
+        aria-modal={nestedDialogOpen ? undefined : 'true'}
         className="fixed inset-y-0 right-0 z-[var(--layer-sheet)] flex w-full flex-col overflow-hidden bg-white shadow-[var(--shadow-float)] sm:bottom-0 sm:top-[68px] sm:w-[424px] sm:rounded-l-[24px]"
+        inert={nestedDialogOpen}
         role="dialog"
       >
         <header className="flex items-start justify-between border-b border-line px-6 pb-4 pt-6">
@@ -434,32 +443,41 @@ export function ModelConfigSheet() {
         <div className="flex-1 overflow-y-auto px-6 pb-5 pt-4">
           <div className="flex items-stretch gap-2" aria-label="已配置模型">
             <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto rounded-[14px] bg-surface-soft p-1">
-              {filteredConfigs.map((config) => (
-                <button
-                  aria-label={`${config.displayName} ${config.modelId}`}
-                  aria-pressed={config.id === editingConfigId}
-                  className={`min-h-11 min-w-28 flex-1 truncate rounded-[10px] px-3 text-sm font-medium transition-colors ${
-                    config.id === editingConfigId
-                      ? 'bg-white text-accent shadow-[var(--shadow-card)]'
-                      : 'hover:bg-white/70 hover:text-accent'
-                  }`}
-                  key={config.id}
-                  title={`${config.displayName} · ${
-                    config.enabled
-                      ? config.lastConnectionStatus
-                        ? connectionLabels[config.lastConnectionStatus]
-                        : '未测试'
-                      : '已停用'
-                  }`}
-                  type="button"
-                  onClick={() => {
-                    setFormMessage(null);
-                    openConfigSheet(config.id);
-                  }}
-                >
-                  {config.displayName}
-                </button>
-              ))}
+              {filteredConfigs.map((config) => {
+                const readiness = getModelReadiness(config);
+                return (
+                  <button
+                    aria-label={`${config.displayName} ${config.modelId} ${readiness.reason}`}
+                    aria-pressed={config.id === editingConfigId}
+                    className={`min-h-12 min-w-36 flex-1 rounded-[10px] px-3 py-2 text-left transition-colors ${
+                      config.id === editingConfigId
+                        ? 'bg-white text-accent shadow-[var(--shadow-card)]'
+                        : 'hover:bg-white/70 hover:text-accent'
+                    }`}
+                    key={config.id}
+                    title={`${config.displayName} · ${readiness.reason}`}
+                    type="button"
+                    onClick={() => {
+                      setFormMessage(null);
+                      openConfigSheet(config.id);
+                    }}
+                  >
+                    <span className="flex items-center gap-2">
+                      <ProviderIcon provider={config.provider} size="small" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium">{config.displayName}</span>
+                        <span
+                          className={`block truncate text-[11px] font-normal ${
+                            readiness.ready ? 'text-success' : 'text-muted'
+                          }`}
+                        >
+                          {readiness.reason}
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
               <button
                 aria-label="新增模型"
                 className="min-h-11 min-w-28 flex-1 rounded-[10px] px-3 text-sm font-medium transition-colors hover:bg-white/70 hover:text-accent"

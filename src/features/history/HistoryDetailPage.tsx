@@ -105,7 +105,7 @@ export function HistoryDetailPage() {
 
       <section className="mt-5 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {detail.results.map((result) => (
-          <article className="flex min-h-[350px] flex-col rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]" key={result.id}>
+          <article className="flex min-h-[350px] min-w-0 flex-col rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)]" key={result.id}>
             <header className="flex items-center gap-3 border-b border-line px-4 py-3">
               <ProviderIcon provider={result.model.provider} />
               <div className="min-w-0 flex-1">

@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -35,6 +36,7 @@ export function AppServicesProvider({ children }: { children: ReactNode }) {
   const [configsError, setConfigsError] = useState<string | null>(null);
   const [configSheetOpen, setConfigSheetOpen] = useState(false);
   const [editingConfigId, setEditingConfigId] = useState<string | null>(null);
+  const configSheetTriggerRef = useRef<HTMLElement | null>(null);
 
   const reloadConfigs = useCallback(async () => {
     setConfigsLoading(true);
@@ -54,6 +56,26 @@ export function AppServicesProvider({ children }: { children: ReactNode }) {
     void instances.historyRepository.prune().catch(() => undefined);
   }, [instances.historyRepository, reloadConfigs]);
 
+  const openConfigSheet = useCallback(
+    (id: string | null) => {
+      if (!configSheetOpen && document.activeElement instanceof HTMLElement) {
+        configSheetTriggerRef.current = document.activeElement;
+      }
+      setEditingConfigId(id);
+      setConfigSheetOpen(true);
+    },
+    [configSheetOpen],
+  );
+  const closeConfigSheet = useCallback(() => setConfigSheetOpen(false), []);
+  const restoreConfigSheetFocus = useCallback(() => {
+    const trigger = configSheetTriggerRef.current;
+    if (trigger?.isConnected) {
+      trigger.focus();
+      if (document.activeElement === trigger) return;
+    }
+    document.querySelector<HTMLElement>('[data-config-sheet-fallback]')?.focus();
+  }, []);
+
   const value = useMemo<AppServicesValue>(
     () => ({
       ...instances,
@@ -63,11 +85,9 @@ export function AppServicesProvider({ children }: { children: ReactNode }) {
       configSheetOpen,
       editingConfigId,
       reloadConfigs,
-      openConfigSheet: (id) => {
-        setEditingConfigId(id);
-        setConfigSheetOpen(true);
-      },
-      closeConfigSheet: () => setConfigSheetOpen(false),
+      openConfigSheet,
+      closeConfigSheet,
+      restoreConfigSheetFocus,
       clearLocalData: async () => {
         await clearAllLocalData(instances.database);
         await reloadConfigs();
@@ -75,12 +95,15 @@ export function AppServicesProvider({ children }: { children: ReactNode }) {
     }),
     [
       configSheetOpen,
+      closeConfigSheet,
       configs,
       configsError,
       configsLoading,
       editingConfigId,
       instances,
+      openConfigSheet,
       reloadConfigs,
+      restoreConfigSheetFocus,
     ],
   );
 

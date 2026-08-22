@@ -130,3 +130,24 @@ Added the official DeepSeek experimental vision preset using the existing browse
 ### Status
 
 [OK] **Completed**
+
+
+## Session 7: Qwen-inspired UI refinement
+
+**Date**: 2026-08-22
+**Task**: Qwen-inspired UI refinement
+**Branch**: `codex/qwen-ui-refinement`
+
+### Summary
+
+Implemented first-use readiness guidance, controlled model picker, accessible mobile navigation/upload semantics, full modal isolation with focus restoration, history empty-state CTA, compact model identity, and populated-state overflow fixes. Verified typecheck, lint, 51 unit tests with coverage, build, static dist, 19 task-relevant E2E scenarios, and five responsive viewports; documented the unrelated pre-existing Doubao preset assertion mismatch in the full E2E suite.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6754219` | (see git log) |
+
+### Status
+
+[OK] **Completed**
