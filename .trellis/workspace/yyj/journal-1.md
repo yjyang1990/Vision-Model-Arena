@@ -46,3 +46,24 @@ Improved high-fidelity arena UI, enabled testing unsaved model drafts, added mod
 ### Status
 
 [OK] **Completed**
+
+
+## Session 3: Arena quality and structured results
+
+**Date**: 2026-08-22
+**Task**: Arena quality and structured results
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Implemented model readiness, output token limits and truncation handling, structured JSON tables, resilient async feedback, lazy loading, accessibility improvements, and expanded unit/contract/E2E coverage.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f021b69` | (see git log) |
+
+### Status
+
+[OK] **Completed**
