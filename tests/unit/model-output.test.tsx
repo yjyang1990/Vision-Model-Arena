@@ -18,10 +18,39 @@ describe('model JSON table output', () => {
     });
   });
 
-  it('unwraps JSON code fences and rejects prose or incomplete JSON', () => {
+  it('unwraps JSON code fences and rejects incomplete JSON', () => {
     expect(parseModelJson('```json\n[{"name":"A"}]\n```')?.kind).toBe('array');
-    expect(parseModelJson('识别结果：{"name":"A"}')).toBeNull();
     expect(parseModelJson('{"name":')).toBeNull();
+  });
+
+  it('extracts fenced JSON from surrounding prose and prefers it over inline noise', () => {
+    const output = parseModelJson(
+      '说明中的示例 [1, 2]\n``` JSON \r\n{"name":"正式结果","note":"包含 } 和 [ 字符"}\r\n```\n以上是识别结果。',
+    );
+
+    expect(output).toEqual({
+      entries: [
+        { key: 'name', value: { kind: 'string', value: '正式结果' } },
+        { key: 'note', value: { kind: 'string', value: '包含 } 和 [ 字符' } },
+      ],
+      kind: 'object',
+    });
+    expect(parseModelJson('前言\n```\n[{"name":"无语言围栏"}]\n```\n补充')?.kind).toBe('array');
+  });
+
+  it('extracts inline JSON after invalid bracket noise', () => {
+    const output = parseModelJson('识别 [结果未闭合，噪声 {不是 JSON}；最终：{"name":"A"}。');
+
+    expect(output).toEqual({
+      entries: [{ key: 'name', value: { kind: 'string', value: 'A' } }],
+      kind: 'object',
+    });
+  });
+
+  it('keeps ordinary, non-JSON fenced, and incomplete mixed content as raw text', () => {
+    expect(parseModelJson('普通说明 [不是 JSON]')).toBeNull();
+    expect(parseModelJson('```text\n没有结构化内容\n```')).toBeNull();
+    expect(parseModelJson('识别结果：{"name":')).toBeNull();
   });
 
   it('accepts only JSON whitespace and safely rejects excessive nesting', () => {
@@ -61,7 +90,7 @@ describe('model JSON table output', () => {
 
   it('switches between the semantic table and unchanged provider text', async () => {
     const user = userEvent.setup();
-    const text = '```json\n{"id":9007199254740993}\n```';
+    const text = '识别结果如下：\n```json\n{"id":9007199254740993}\n```\n请核对。';
     render(<ModelOutput emptyText="暂无输出" text={text} />);
 
     await user.click(screen.getByRole('button', { name: '原文' }));

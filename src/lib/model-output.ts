@@ -23,6 +23,7 @@ export type JsonValue =
 
 const MAX_JSON_DEPTH = 24;
 const MAX_JSON_NODES = 5_000;
+const MAX_JSON_SCAN_ATTEMPTS = 256;
 
 function isJsonWhitespace(character: string | undefined): boolean {
   return character === ' ' || character === '\t' || character === '\r' || character === '\n';
@@ -179,8 +180,8 @@ class JsonReader {
   }
 }
 
-export function parseModelJson(text: string): JsonObjectValue | JsonArrayValue | null {
-  const candidate = trimJsonWhitespace(unwrapJsonFence(text));
+function parseJsonCandidate(text: string): JsonObjectValue | JsonArrayValue | null {
+  const candidate = trimJsonWhitespace(text);
   if (!candidate.startsWith('{') && !candidate.startsWith('[')) return null;
 
   try {
@@ -189,4 +190,77 @@ export function parseModelJson(text: string): JsonObjectValue | JsonArrayValue |
   } catch {
     return null;
   }
+}
+
+function findJsonCandidateEnd(text: string, start: number): number | null {
+  const expectedClosings: string[] = [];
+  let escaped = false;
+  let insideString = false;
+
+  for (let index = start; index < text.length; index += 1) {
+    const character = text[index];
+    if (insideString) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === '\\') {
+        escaped = true;
+      } else if (character === '"') {
+        insideString = false;
+      }
+      continue;
+    }
+
+    if (character === '"') {
+      insideString = true;
+    } else if (character === '{') {
+      expectedClosings.push('}');
+    } else if (character === '[') {
+      expectedClosings.push(']');
+    } else if (character === '}' || character === ']') {
+      if (expectedClosings.at(-1) !== character) return null;
+      expectedClosings.pop();
+      if (expectedClosings.length === 0) return index + 1;
+    }
+  }
+
+  return null;
+}
+
+function findEmbeddedJson(text: string): JsonObjectValue | JsonArrayValue | null {
+  let attempts = 0;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (character !== '{' && character !== '[') continue;
+    attempts += 1;
+    if (attempts > MAX_JSON_SCAN_ATTEMPTS) return null;
+
+    const end = findJsonCandidateEnd(text, index);
+    if (end === null) continue;
+    const parsed = parseJsonCandidate(text.slice(index, end));
+    if (parsed) return parsed;
+    index = end - 1;
+  }
+
+  return null;
+}
+
+function* jsonFenceBodies(text: string): Iterable<string> {
+  const fencePattern = /```[ \t]*(?:json)?[ \t]*\r?\n([\s\S]*?)(?:(?:\r?\n)[ \t]*```|$)/gi;
+  for (const match of text.matchAll(fencePattern)) {
+    const body = match[1];
+    if (body !== undefined) yield body;
+  }
+}
+
+export function parseModelJson(text: string): JsonObjectValue | JsonArrayValue | null {
+  const direct = parseJsonCandidate(unwrapJsonFence(text));
+  if (direct) return direct;
+
+  for (const body of jsonFenceBodies(text)) {
+    const fenced = findEmbeddedJson(body);
+    if (fenced) return fenced;
+  }
+
+  return findEmbeddedJson(text);
 }

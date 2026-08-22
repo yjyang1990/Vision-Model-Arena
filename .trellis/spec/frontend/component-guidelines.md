@@ -83,6 +83,27 @@ styling.
 **Fix**: keep the run action disabled until the preview image fires `onLoad`; on `onError`, retain an
 actionable error and keep `imageReady` false. The run encoder performs a second defensive decode.
 
+## Common Mistake: Parsing Mixed Provider Output as All-or-Nothing JSON
+
+**Symptom**: a valid JSON object inside model explanation text or a Markdown fence is rendered only
+as raw text, or an over-complex outer value is incorrectly accepted by retrying from a nested `{`
+or `[`.
+
+**Cause**: requiring the entire provider response to be JSON rejects common model output, while
+blindly retrying every nested opening token can bypass depth and node limits.
+
+**Fix**: `parseModelJson(text)` uses this order: strict whole value, first valid JSON/blank-language
+fence, then the first independent valid object or array in mixed text. A balanced candidate that
+fails strict parsing is skipped as one unit; scanning resumes after it, not inside it.
+
+```ts
+const parsed = parseModelJson('说明\n```json\n{"total": 2}\n```\n补充');
+// parsed is the object; the raw view still receives the original full string.
+```
+
+**Prevention**: tests must cover prose around JSON, fence variants, invalid bracket noise, unchanged
+raw output, large integers, and rejection of excessive nesting.
+
 ## Quality Check
 
 - Compare populated and empty states with the approved references.
