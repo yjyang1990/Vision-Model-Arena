@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -58,6 +58,76 @@ describe('application UI', () => {
     await user.type(screen.getByLabelText('模型 ID'), 'draft-model');
 
     expect(screen.getByRole('button', { name: '测试连接' })).toBeEnabled();
+  });
+
+  it('shows official defaults with an explicit currency per 1M Tokens unit', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /模型接入/ }));
+    await user.click(screen.getByText('Token 价格（可选）'));
+    expect(screen.getByText('官方默认')).toBeInTheDocument();
+    expect(screen.getByText('USD / 1M Tokens')).toBeInTheDocument();
+    expect(screen.getByText(/当前估算：USD 0.4 输入 \/ 1M Tokens/)).toHaveTextContent(
+      'USD 1.6 输出 / 1M Tokens',
+    );
+    expect(screen.getByText(/单位固定为每 1M Tokens（100 万 Token）/)).toBeInTheDocument();
+    expect(screen.getByLabelText('输入价格（USD / 1M Tokens）')).toHaveValue(0.4);
+    expect(screen.getByLabelText('输出价格（USD / 1M Tokens）')).toHaveValue(1.6);
+  });
+
+  it('searches exact official IDs, autofills their prices, and allows custom overrides', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /模型接入/ }));
+    const modelId = screen.getByRole('combobox', { name: '模型 ID' });
+    expect(modelId).toHaveAttribute('aria-autocomplete', 'list');
+    await user.clear(modelId);
+    await user.type(modelId, 'gpt-5.6-luna');
+    const option = screen.getByRole('option', { name: /gpt-5.6-luna/ });
+    expect(option).toHaveTextContent('USD 0.2 输入');
+    expect(option).toHaveTextContent('/ 1M Tokens');
+    await user.click(option);
+
+    await waitFor(() => expect(screen.getByText('官方默认')).toBeInTheDocument());
+    await user.click(screen.getByText('Token 价格（可选）'));
+    expect(screen.getByLabelText('输入价格（USD / 1M Tokens）')).toHaveValue(0.2);
+    expect(screen.getByLabelText('输出价格（USD / 1M Tokens）')).toHaveValue(1.2);
+
+    const inputPrice = screen.getByLabelText('输入价格（USD / 1M Tokens）');
+    await user.clear(inputPrice);
+    await user.type(inputPrice, '0.3');
+    expect(screen.getByText('自定义')).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/API Base URL/), '/');
+    expect(screen.getByText('自定义')).toBeInTheDocument();
+    expect(screen.getByLabelText('输入价格（USD / 1M Tokens）')).toHaveValue(0.3);
+
+    await user.click(screen.getByRole('checkbox', { name: '配置 Token 价格' }));
+    expect(screen.getByText('未配置')).toBeInTheDocument();
+    await user.click(modelId);
+    await user.click(screen.getByRole('option', { name: /gpt-5.6-luna/ }));
+    await waitFor(() => expect(screen.getByText('官方默认')).toBeInTheDocument());
+    expect(screen.getByLabelText('输入价格（USD / 1M Tokens）')).toHaveValue(0.2);
+
+    await user.clear(modelId);
+    await user.type(modelId, 'outside-official-catalog');
+    await waitFor(() => expect(screen.getByText('未配置')).toBeInTheDocument());
+    expect(screen.getByText(/仍可保留并保存该自定义模型 ID/)).toBeInTheDocument();
+  });
+
+  it('keeps custom OpenAI-compatible model IDs as a plain free input', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /模型接入/ }));
+    await screen.findByRole('dialog', { name: '模型与 API 配置' });
+    await user.selectOptions(screen.getByRole('combobox', { name: /服务商/ }), 'openai-chat');
+    expect(screen.queryByRole('combobox', { name: '模型 ID' })).not.toBeInTheDocument();
+    const modelId = screen.getByLabelText('模型 ID');
+    await user.type(modelId, 'private-vision-model');
+    expect(modelId).toHaveValue('private-vision-model');
+    expect(screen.getByText('未配置')).toBeInTheDocument();
   });
 
   it('keeps uploaded images inside a fixed non-cropping preview window', async () => {

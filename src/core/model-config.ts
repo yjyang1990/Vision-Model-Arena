@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { matchOfficialModelPrice } from '@/core/official-model-catalog';
 import { providerPresets } from '@/core/provider-presets';
 
 export const providerKindSchema = z.enum([
@@ -35,7 +36,10 @@ export const pricingConfigSchema = z.object({
 });
 export type PricingConfig = z.infer<typeof pricingConfigSchema>;
 
-export const modelConfigSchema = z.object({
+export const pricingSourceSchema = z.enum(['official', 'custom']);
+export type PricingSource = z.infer<typeof pricingSourceSchema>;
+
+const modelConfigShape = {
   id: z.string().min(1),
   provider: providerKindSchema,
   displayName: z.string().trim().min(1).max(80),
@@ -50,7 +54,35 @@ export const modelConfigSchema = z.object({
   pricing: pricingConfigSchema.nullable(),
   createdAt: z.string().datetime(),
   updatedAt: z.string().datetime(),
+};
+
+export const persistedModelConfigSchema = z.object({
+  ...modelConfigShape,
+  pricingSource: pricingSourceSchema.nullable().optional(),
 });
+export type PersistedModelConfig = z.infer<typeof persistedModelConfigSchema>;
+
+export const modelConfigSchema = z
+  .object({
+    ...modelConfigShape,
+    pricingSource: pricingSourceSchema.nullable(),
+  })
+  .superRefine((config, context) => {
+    if (config.pricing === null && config.pricingSource !== null) {
+      context.addIssue({
+        code: 'custom',
+        message: '未配置价格时，价格来源必须为空',
+        path: ['pricingSource'],
+      });
+    }
+    if (config.pricing !== null && config.pricingSource === null) {
+      context.addIssue({
+        code: 'custom',
+        message: '已配置价格时，必须标明官方默认或用户自定义来源',
+        path: ['pricingSource'],
+      });
+    }
+  });
 export type ModelConfig = z.infer<typeof modelConfigSchema>;
 
 export type ModelReadinessCode =
@@ -127,6 +159,19 @@ export function toNonSecretModelSnapshot(config: ModelConfig): NonSecretModelSna
 export function createDefaultModelConfigs(now = new Date().toISOString()): ModelConfig[] {
   const openai = providerPresets.openai;
   const anthropic = providerPresets.anthropic;
+  const openaiPrice = matchOfficialModelPrice({
+    provider: openai.provider,
+    baseUrl: openai.defaultBaseUrl,
+    modelId: openai.defaultModelId,
+  });
+  const anthropicPrice = matchOfficialModelPrice({
+    provider: anthropic.provider,
+    baseUrl: anthropic.defaultBaseUrl,
+    modelId: anthropic.defaultModelId,
+  });
+  if (openaiPrice === null || anthropicPrice === null) {
+    throw new Error('内置模型必须匹配官方价格目录');
+  }
   return [
     {
       id: 'preset-openai',
@@ -140,7 +185,8 @@ export function createDefaultModelConfigs(now = new Date().toISOString()): Model
       enabled: true,
       lastConnectionStatus: null,
       lastTestedAt: null,
-      pricing: null,
+      pricing: openaiPrice.pricing,
+      pricingSource: 'official',
       createdAt: now,
       updatedAt: now,
     },
@@ -156,7 +202,8 @@ export function createDefaultModelConfigs(now = new Date().toISOString()): Model
       enabled: true,
       lastConnectionStatus: null,
       lastTestedAt: null,
-      pricing: null,
+      pricing: anthropicPrice.pricing,
+      pricingSource: 'official',
       createdAt: now,
       updatedAt: now,
     },

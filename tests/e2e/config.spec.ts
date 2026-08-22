@@ -129,6 +129,40 @@ test('saves a masked key, performs a visual connection test, and persists a thir
   await expect(page.getByText(/可信设备/)).toHaveCount(0);
 });
 
+test('searches an official model price, labels the 1M Token unit, and preserves a custom override', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.getByText('GPT-4.1 mini')).toHaveCount(1);
+  await page.getByRole('button', { name: /模型接入/ }).click();
+  let sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
+  const modelId = sheet.getByRole('combobox', { name: '模型 ID' });
+  await modelId.fill('gpt-5.6-luna');
+  const candidate = sheet.getByRole('option', { name: /gpt-5.6-luna/ });
+  await expect(candidate).toContainText('USD 0.2 输入');
+  await expect(candidate).toContainText('/ 1M Tokens');
+  await modelId.press('Enter');
+
+  await sheet.getByText('Token 价格（可选）').click();
+  await expect(sheet.getByText('官方默认')).toBeVisible();
+  await expect(sheet.getByText('USD / 1M Tokens', { exact: true })).toBeVisible();
+  const inputPrice = sheet.getByLabel(/输入价格（USD \/ 1M Tokens）/);
+  await expect(inputPrice).toHaveValue('0.2');
+  await expect(sheet.getByLabel(/输出价格（USD \/ 1M Tokens）/)).toHaveValue('1.2');
+  await inputPrice.fill('0.3');
+  await expect(sheet.locator('summary').getByText('自定义')).toBeVisible();
+  await sheet.getByRole('button', { name: '保存配置' }).click();
+  await expect(sheet.getByText('配置已保存到当前浏览器')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: /模型接入/ }).click();
+  sheet = page.getByRole('dialog', { name: '模型与 API 配置' });
+  await expect(sheet.locator('summary').getByText('自定义')).toBeVisible();
+  await sheet.getByText('Token 价格（可选）').click();
+  await expect(sheet.getByLabel(/输入价格（USD \/ 1M Tokens）/)).toHaveValue('0.3');
+  await expect(sheet.getByLabel(/输出价格（USD \/ 1M Tokens）/)).toHaveValue('1.2');
+});
+
 test('applies domestic official presets, clears a cross-origin key, and tests MiniMax via native Chat', async ({
   page,
 }) => {
@@ -165,37 +199,56 @@ test('applies domestic official presets, clears a cross-origin key, and tests Mi
   await expect(key).toHaveValue('');
   await expect(baseUrl).toHaveValue('https://dashscope.aliyuncs.com/compatible-mode/v1');
   await expect(modelId).toHaveValue('qwen3-vl-plus');
+  await sheet.getByText('Token 价格（可选）').click();
+  const inputPrice = sheet.getByLabel(/输入价格（CNY \/ 1M Tokens）/);
+  const outputPrice = sheet.getByLabel(/输出价格（CNY \/ 1M Tokens）/);
+  await expect(sheet.getByText('官方默认')).toBeVisible();
+  await expect(sheet.getByText('CNY / 1M Tokens', { exact: true })).toBeVisible();
+  await expect(inputPrice).toHaveValue('1');
+  await expect(outputPrice).toHaveValue('10');
 
   for (const preset of [
     {
       provider: 'zhipu',
       baseUrl: 'https://open.bigmodel.cn/api/paas/v4',
       modelId: 'glm-4.6v',
+      inputPrice: '1',
+      outputPrice: '3',
     },
     {
       provider: 'doubao',
       baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
-      modelId: 'doubao-seed-2-1-pro-260628',
+      modelId: 'doubao-seed-2-0-pro-260215',
+      inputPrice: '3.2',
+      outputPrice: '16',
     },
     {
       provider: 'kimi',
       baseUrl: 'https://api.moonshot.cn/v1',
       modelId: 'kimi-k2.6',
+      inputPrice: '6.5',
+      outputPrice: '27',
     },
     {
       provider: 'minimax',
       baseUrl: 'https://api.minimaxi.com/v1',
       modelId: 'MiniMax-M3',
+      inputPrice: '2.1',
+      outputPrice: '8.4',
     },
     {
       provider: 'deepseek',
       baseUrl: 'https://api.deepseek.com',
       modelId: 'deepseek-v4-flash-vision-exp',
+      inputPrice: '3',
+      outputPrice: '9',
     },
   ]) {
     await provider.selectOption(preset.provider);
     await expect(baseUrl).toHaveValue(preset.baseUrl);
     await expect(modelId).toHaveValue(preset.modelId);
+    await expect(inputPrice).toHaveValue(preset.inputPrice);
+    await expect(outputPrice).toHaveValue(preset.outputPrice);
   }
 
   await provider.selectOption('minimax');

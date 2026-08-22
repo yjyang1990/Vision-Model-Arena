@@ -1,0 +1,7 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "ModelConfig pricingSource 与 persisted DTO 的严格类型边界"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "React Hook Form binding 状态与 IndexedDB repository 协调"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "可搜索自由输入 combobox 的组件和可访问性约束"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "类型、Lint、覆盖率、构建和浏览器质量门"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "core → feature → storage 的跨层数据流审计"}
+{"file": ".trellis/tasks/08-22-model-official-default-pricing/research/compatible-model-catalog-2026-08-22.md", "reason": "122 个精确模型 ID、价格与单位实施清单"}

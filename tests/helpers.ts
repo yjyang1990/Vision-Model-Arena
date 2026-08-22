@@ -16,6 +16,7 @@ export function createModelConfig(overrides: Partial<ModelConfig> = {}): ModelCo
     lastConnectionStatus: 'connected',
     lastTestedAt: now,
     pricing: null,
+    pricingSource: null,
     createdAt: now,
     updatedAt: now,
     ...overrides,
