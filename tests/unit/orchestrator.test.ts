@@ -20,6 +20,7 @@ function createAdapterRegistry(adapter: VisionProviderAdapter): ProviderAdapterR
     zhipu: adapter,
     doubao: adapter,
     kimi: adapter,
+    deepseek: adapter,
     'openai-chat': adapter,
   };
 }

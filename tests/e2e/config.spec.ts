@@ -147,12 +147,18 @@ test('applies domestic official presets, clears a cross-origin key, and tests Mi
       baseUrl: 'https://api.minimaxi.com/v1',
       modelId: 'MiniMax-M3',
     },
+    {
+      provider: 'deepseek',
+      baseUrl: 'https://api.deepseek.com',
+      modelId: 'deepseek-v4-flash-vision-exp',
+    },
   ]) {
     await provider.selectOption(preset.provider);
     await expect(baseUrl).toHaveValue(preset.baseUrl);
     await expect(modelId).toHaveValue(preset.modelId);
   }
 
+  await provider.selectOption('minimax');
   await key.fill('minimax-e2e-secret-key');
   await sheet.getByRole('button', { name: '测试连接' }).click();
   await expect(sheet.getByText('连接成功').first()).toBeVisible();

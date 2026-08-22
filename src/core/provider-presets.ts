@@ -101,6 +101,18 @@ export const providerPresets = {
     iconText: 'K',
     iconClassName: 'bg-[#111827]',
   },
+  deepseek: {
+    provider: 'deepseek',
+    label: 'DeepSeek',
+    group: 'domestic',
+    protocol: 'openai-chat',
+    protocolLabel: '官方 OpenAI 兼容 · 实验视觉模型',
+    defaultDisplayName: 'DeepSeek V4 Vision Exp',
+    defaultBaseUrl: 'https://api.deepseek.com',
+    defaultModelId: 'deepseek-v4-flash-vision-exp',
+    iconText: 'D',
+    iconClassName: 'bg-[#4d6bfe]',
+  },
   'openai-chat': {
     provider: 'openai-chat',
     label: '自定义 OpenAI 兼容',
@@ -119,7 +131,7 @@ export const providerPresetGroups = [
   {
     id: 'domestic',
     label: '国内官方',
-    providers: ['qwen', 'minimax', 'zhipu', 'doubao', 'kimi'],
+    providers: ['qwen', 'minimax', 'zhipu', 'doubao', 'kimi', 'deepseek'],
   },
   {
     id: 'international',

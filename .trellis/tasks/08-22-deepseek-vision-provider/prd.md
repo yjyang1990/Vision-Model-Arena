@@ -38,14 +38,14 @@
 
 ## Acceptance Criteria
 
-- [ ] 新增模型时可在“国内官方”分组选择 DeepSeek。
-- [ ] 选择 DeepSeek 后自动填入 `https://api.deepseek.com` 和 `deepseek-v4-flash-vision-exp`，并保持字段可编辑。
-- [ ] DeepSeek 配置可保存到现有 IndexedDB、完成连接测试并参与图片识别。
-- [ ] DeepSeek 使用现有 Chat Completions Data URL 请求，不出现 SDK Header 或新服务端组件。
-- [ ] SSE keep-alive 注释被忽略，正常文本、usage、finish reason 和终态仍可解析。
-- [ ] OpenAI、Anthropic、通义千问、MiniMax、智谱、豆包、Kimi 和自定义配置不回退。
-- [ ] TypeScript、Lint、单元/契约测试、配置 E2E、完整 E2E、构建和静态产物检查通过。
-- [ ] 生产产物仍为纯静态资源，不包含真实 Key、Function、服务端代码或 Source Map。
+- [x] 新增模型时可在“国内官方”分组选择 DeepSeek。
+- [x] 选择 DeepSeek 后自动填入 `https://api.deepseek.com` 和 `deepseek-v4-flash-vision-exp`，并保持字段可编辑。
+- [x] DeepSeek 配置可保存到现有 IndexedDB、完成连接测试并参与图片识别。
+- [x] DeepSeek 使用现有 Chat Completions Data URL 请求，不出现 SDK Header 或新服务端组件。
+- [x] SSE keep-alive 注释被忽略，正常文本、usage、finish reason 和终态仍可解析。
+- [x] OpenAI、Anthropic、通义千问、MiniMax、智谱、豆包、Kimi 和自定义配置不回退。
+- [x] TypeScript、Lint、单元/契约测试、配置 E2E、完整 E2E、构建和静态产物检查通过。
+- [x] 生产产物仍为纯静态资源，不包含真实 Key、Function、服务端代码或 Source Map。
 
 ## Out of Scope
 

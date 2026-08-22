@@ -22,6 +22,7 @@ export function createProviderAdapterRegistry(): ProviderAdapterRegistry {
     zhipu: adaptersByProtocol[providerPresets.zhipu.protocol],
     doubao: adaptersByProtocol[providerPresets.doubao.protocol],
     kimi: adaptersByProtocol[providerPresets.kimi.protocol],
+    deepseek: adaptersByProtocol[providerPresets.deepseek.protocol],
     'openai-chat': adaptersByProtocol[providerPresets['openai-chat'].protocol],
   };
 }

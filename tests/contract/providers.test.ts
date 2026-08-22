@@ -224,6 +224,48 @@ describe('provider SDK contracts', () => {
     ]);
   });
 
+  it('ignores DeepSeek SSE keep-alive comments while streaming vision output', async () => {
+    const fetchMock = vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        sseResponse(
+          ': keep-alive\n\n' +
+            'data: {"choices":[{"delta":{"content":"图像内容"},"finish_reason":null}]}\n\n' +
+            ': keep-alive\n\n' +
+            'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":20,"completion_tokens":4}}\n\n' +
+            'data: [DONE]\n\n',
+        ),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const config = createModelConfig({
+      provider: 'deepseek',
+      baseUrl: 'https://api.deepseek.com',
+      origin: 'https://api.deepseek.com',
+      modelId: 'deepseek-v4-flash-vision-exp',
+    });
+    const events = [];
+    for await (const event of new OpenAIChatAdapter().stream(
+      {
+        config,
+        image,
+        prompt: '理解图片',
+        maxOutputTokens: 4096,
+        startedAtMs: 0,
+        now: () => 12,
+      },
+      new AbortController().signal,
+    )) {
+      events.push(event);
+    }
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('https://api.deepseek.com/chat/completions');
+    expect(events).toMatchObject([
+      { type: 'model_text_delta', text: '图像内容' },
+      { type: 'model_usage', usage: { inputTokens: 20, outputTokens: 4 } },
+      { type: 'model_completed', finishReason: 'stop' },
+    ]);
+  });
+
   it('deduplicates cumulative MiniMax chunks and accepts a complete endpoint URL', async () => {
     const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(

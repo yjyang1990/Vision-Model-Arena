@@ -10,6 +10,7 @@ export const providerKindSchema = z.enum([
   'zhipu',
   'doubao',
   'kimi',
+  'deepseek',
   'openai-chat',
 ]);
 export type ProviderKind = z.infer<typeof providerKindSchema>;

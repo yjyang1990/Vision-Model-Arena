@@ -3,7 +3,7 @@
   "name": "deepseek-vision-provider",
   "title": "DeepSeek official vision provider",
   "description": "Add the official DeepSeek experimental vision model preset to the browser-only vision arena using the existing native OpenAI Chat adapter.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

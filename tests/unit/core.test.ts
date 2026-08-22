@@ -60,10 +60,16 @@ describe('core contracts', () => {
       'zhipu',
       'doubao',
       'kimi',
+      'deepseek',
     ]);
     expect(providerPresets.qwen.defaultBaseUrl).toContain('dashscope.aliyuncs.com');
     expect(providerPresets.minimax.defaultModelId).toBe('MiniMax-M3');
     expect(providerPresets.kimi.protocol).toBe('openai-chat');
+    expect(providerPresets.deepseek).toMatchObject({
+      defaultBaseUrl: 'https://api.deepseek.com',
+      defaultModelId: 'deepseek-v4-flash-vision-exp',
+      protocol: 'openai-chat',
+    });
   });
 
   it('keeps output options and truncation reasons explicit', () => {

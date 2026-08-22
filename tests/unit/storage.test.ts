@@ -59,23 +59,23 @@ describe('IndexedDB repositories', () => {
     expect(providerChanged.lastTestedAt).toBeNull();
   });
 
-  it('persists a domestic provider without changing the IndexedDB schema', async () => {
+  it('persists the DeepSeek provider without changing the IndexedDB schema', async () => {
     const { modelConfigs } = createRepositories();
     const saved = await modelConfigs.save(
       createModelConfig({
-        id: 'qwen-config',
-        provider: 'qwen',
-        displayName: '通义千问 VL',
-        baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-        origin: 'https://dashscope.aliyuncs.com',
-        modelId: 'qwen3-vl-plus',
+        id: 'deepseek-config',
+        provider: 'deepseek',
+        displayName: 'DeepSeek V4 Vision Exp',
+        baseUrl: 'https://api.deepseek.com',
+        origin: 'https://api.deepseek.com',
+        modelId: 'deepseek-v4-flash-vision-exp',
       }),
     );
 
     expect(await modelConfigs.get(saved.id)).toMatchObject({
-      provider: 'qwen',
+      provider: 'deepseek',
       apiKey: 'test-secret-key-123456',
-      modelId: 'qwen3-vl-plus',
+      modelId: 'deepseek-v4-flash-vision-exp',
     });
   });
 
