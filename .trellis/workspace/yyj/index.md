@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 3
+- **Total Sessions**: 4
 - **Last Active**: 2026-08-22
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~69 | Active |
+| `journal-1.md` | ~90 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 4 | 2026-08-22 | Official domestic provider direct API | `106e6ba` | `codex/vision-model-arena` |
 | 3 | 2026-08-22 | Arena quality and structured results | `f021b69` | `codex/vision-model-arena` |
 | 2 | 2026-08-21 | Refine Vision Model Arena UI and configuration testing | `716c638` | `codex/vision-model-arena` |
 | 1 | 2026-08-21 | Implement browser-only vision model arena | `5cee0be` | `codex/vision-model-arena` |

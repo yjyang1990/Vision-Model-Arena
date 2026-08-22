@@ -67,3 +67,24 @@ Implemented model readiness, output token limits and truncation handling, struct
 ### Status
 
 [OK] **Completed**
+
+
+## Session 4: Official domestic provider direct API
+
+**Date**: 2026-08-22
+**Task**: Official domestic provider direct API
+**Branch**: `codex/vision-model-arena`
+
+### Summary
+
+Added browser-native direct vision API support for Qwen, MiniMax, Zhipu GLM, Doubao, and Kimi with presets, SSE parsing, safe errors, IndexedDB compatibility, UI updates, documentation, and automated tests.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `106e6ba` | (see git log) |
+
+### Status
+
+[OK] **Completed**
