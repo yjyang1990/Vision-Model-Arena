@@ -72,9 +72,37 @@ evaluations keyPath=resultId, indexes=runId,updatedAt
 - Official Qwen, MiniMax, Zhipu, Doubao, Kimi, and DeepSeek configurations share the native OpenAI Chat
   Completions adapter. Its explicit request Header allowlist is Authorization and Content-Type;
   browser SDK-specific `x-stainless-*` Headers are forbidden for these compatible endpoints.
-- Provider presets supply an editable Base URL and model ID. Changing provider to a different or
-  invalid Origin clears the draft API Key before connection testing can dispatch a request.
+- Provider changes follow the dependent-selection reset convention below; a preset default model ID
+  is only for complete built-in seed configurations, not an implicit form selection.
+- Changing provider to a different or invalid Origin clears the draft API Key before connection
+  testing can dispatch a request.
 - No environment key is required. Credential-shaped `VITE_*` values are forbidden.
+
+### Convention: Parent Presets Reset User-owned Dependent Selections
+
+**What**: A parent preset transition applies the new platform context, then atomically clears every
+dependent value that requires a separate user choice. In the model configuration form, changing
+provider resets model ID, pricing, price source, and the pricing binding baseline. Only a later exact
+model selection/input may restore an official price.
+
+**Why**: `ProviderPreset.defaultModelId` is valid when creating a complete built-in seed, but reusing
+it during a form provider change silently makes a model choice for the user. The exact-model price
+matcher then appears to price by provider even though its lookup is correct.
+
+```ts
+// Wrong: changing the parent implicitly chooses a child and derives its price.
+setValue('modelId', preset.defaultModelId);
+
+// Correct: establish the new parent context and an explicit empty child binding.
+const emptyModelBinding = resolvePricingBinding(provider, preset.defaultBaseUrl, '');
+pricingBindingBaselineRef.current = emptyModelBinding.key;
+setValue('modelId', '');
+applyOfficialPricing(null, provider, true);
+```
+
+**Tests**: First assert that changing provider yields an empty model and unconfigured price. Then
+select two differently priced models from the same provider and assert both price pairs, so an
+accidental provider-level mapping cannot satisfy the regression.
 
 ### 4. Validation & Error Matrix
 

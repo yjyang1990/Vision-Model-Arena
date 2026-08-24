@@ -442,6 +442,7 @@ export function ModelConfigSheet() {
 
   function applyProviderPreset(provider: ProviderKind): void {
     const preset = providerPresets[provider];
+    const emptyModelBinding = resolvePricingBinding(provider, preset.defaultBaseUrl, '');
     let previousOrigin: string | null = null;
     let nextOrigin: string | null = null;
     try {
@@ -458,11 +459,13 @@ export function ModelConfigSheet() {
       getValues('apiKey').length > 0 &&
       (nextOrigin === null || previousOrigin === null || previousOrigin !== nextOrigin);
 
+    pricingBindingBaselineRef.current = emptyModelBinding.key;
     setValue('provider', provider, { shouldDirty: true, shouldValidate: true });
     setValue('displayName', preset.defaultDisplayName, { shouldDirty: true });
     setValue('baseUrl', preset.defaultBaseUrl, { shouldDirty: true, shouldValidate: true });
-    setValue('modelId', preset.defaultModelId, { shouldDirty: true, shouldValidate: true });
+    setValue('modelId', '', { shouldDirty: true });
     setValue('supportsVision', true, { shouldDirty: true });
+    applyOfficialPricing(null, provider, true);
     if (shouldClearKey) setValue('apiKey', '', { shouldDirty: true });
     setConnectionStatus(null);
     setTestedConnectionKey(null);

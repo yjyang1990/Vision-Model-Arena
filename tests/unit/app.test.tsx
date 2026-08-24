@@ -76,12 +76,40 @@ describe('application UI', () => {
     expect(screen.getByLabelText('输出价格（USD / 1M Tokens）')).toHaveValue(1.6);
   });
 
+  it('clears provider pricing until a model is selected and then follows that exact model', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /模型接入/ }));
+    await screen.findByRole('dialog', { name: '模型与 API 配置' });
+    await user.selectOptions(screen.getByRole('combobox', { name: /服务商/ }), 'qwen');
+
+    const modelId = await screen.findByRole('combobox', { name: '模型 ID' });
+    expect(modelId).toHaveValue('');
+    expect(screen.getByText('未配置')).toBeInTheDocument();
+
+    await user.type(modelId, 'qwen3-vl-plus');
+    await user.click(screen.getByRole('option', { name: /^qwen3-vl-plus / }));
+    await waitFor(() => expect(screen.getByText('官方默认')).toBeInTheDocument());
+    await user.click(screen.getByText('Token 价格（可选）'));
+    expect(screen.getByLabelText('输入价格（CNY / 1M Tokens）')).toHaveValue(1);
+    expect(screen.getByLabelText('输出价格（CNY / 1M Tokens）')).toHaveValue(10);
+
+    await user.clear(modelId);
+    await user.type(modelId, 'qwen3-vl-flash');
+    await user.click(screen.getByRole('option', { name: /^qwen3-vl-flash / }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('输入价格（CNY / 1M Tokens）')).toHaveValue(0.15),
+    );
+    expect(screen.getByLabelText('输出价格（CNY / 1M Tokens）')).toHaveValue(1.5);
+  });
+
   it('searches exact official IDs, autofills their prices, and allows custom overrides', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole('button', { name: /模型接入/ }));
-    const modelId = screen.getByRole('combobox', { name: '模型 ID' });
+    const modelId = await screen.findByRole('combobox', { name: '模型 ID' });
     expect(modelId).toHaveAttribute('aria-autocomplete', 'list');
     await user.clear(modelId);
     await user.type(modelId, 'gpt-5.6-luna');

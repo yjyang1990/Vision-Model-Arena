@@ -163,7 +163,7 @@ test('searches an official model price, labels the 1M Token unit, and preserves 
   await expect(sheet.getByLabel(/输出价格（USD \/ 1M Tokens）/)).toHaveValue('1.2');
 });
 
-test('applies domestic official presets, clears a cross-origin key, and tests MiniMax via native Chat', async ({
+test('prices explicitly selected domestic models, clears a cross-origin key, and tests MiniMax via native Chat', async ({
   page,
 }) => {
   let requestUrl = '';
@@ -198,6 +198,11 @@ test('applies domestic official presets, clears a cross-origin key, and tests Mi
   await provider.selectOption('qwen');
   await expect(key).toHaveValue('');
   await expect(baseUrl).toHaveValue('https://dashscope.aliyuncs.com/compatible-mode/v1');
+  await expect(modelId).toHaveValue('');
+  await expect(sheet.locator('summary').getByText('未配置')).toBeVisible();
+
+  await modelId.fill('qwen3-vl-plus');
+  await sheet.getByText('qwen3-vl-plus', { exact: true }).click();
   await expect(modelId).toHaveValue('qwen3-vl-plus');
   await sheet.getByText('Token 价格（可选）').click();
   const inputPrice = sheet.getByLabel(/输入价格（CNY \/ 1M Tokens）/);
@@ -206,6 +211,12 @@ test('applies domestic official presets, clears a cross-origin key, and tests Mi
   await expect(sheet.getByText('CNY / 1M Tokens', { exact: true })).toBeVisible();
   await expect(inputPrice).toHaveValue('1');
   await expect(outputPrice).toHaveValue('10');
+
+  await modelId.fill('qwen3-vl-flash');
+  await sheet.getByText('qwen3-vl-flash', { exact: true }).click();
+  await expect(modelId).toHaveValue('qwen3-vl-flash');
+  await expect(inputPrice).toHaveValue('0.15');
+  await expect(outputPrice).toHaveValue('1.5');
 
   for (const preset of [
     {
@@ -246,12 +257,20 @@ test('applies domestic official presets, clears a cross-origin key, and tests Mi
   ]) {
     await provider.selectOption(preset.provider);
     await expect(baseUrl).toHaveValue(preset.baseUrl);
+    await expect(modelId).toHaveValue('');
+    await expect(sheet.locator('summary').getByText('未配置')).toBeVisible();
+    await modelId.fill(preset.modelId);
+    await sheet.getByText(preset.modelId, { exact: true }).click();
     await expect(modelId).toHaveValue(preset.modelId);
     await expect(inputPrice).toHaveValue(preset.inputPrice);
     await expect(outputPrice).toHaveValue(preset.outputPrice);
   }
 
   await provider.selectOption('minimax');
+  await expect(modelId).toHaveValue('');
+  await modelId.fill('MiniMax-M3');
+  await sheet.getByText('MiniMax-M3', { exact: true }).click();
+  await expect(modelId).toHaveValue('MiniMax-M3');
   await key.fill('minimax-e2e-secret-key');
   await sheet.getByRole('button', { name: '测试连接' }).click();
   await expect(sheet.getByText('连接成功').first()).toBeVisible();
