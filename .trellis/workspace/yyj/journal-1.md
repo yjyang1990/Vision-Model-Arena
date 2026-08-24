@@ -172,3 +172,24 @@ Implemented first-use readiness guidance, controlled model picker, accessible mo
 ### Status
 
 [OK] **Completed**
+
+
+## Session 9: 模型价格仅随所选模型填充
+
+**Date**: 2026-08-24
+**Task**: 模型价格仅随所选模型填充
+**Branch**: `main`
+
+### Summary
+
+切换服务商时清空模型与价格，仅在明确选择精确模型后应用对应官方价，并补齐同平台多模型回归与状态管理规范。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ab01ace` | (see git log) |
+
+### Status
+
+[OK] **Completed**

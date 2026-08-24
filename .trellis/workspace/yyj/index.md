@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 8
-- **Last Active**: 2026-08-22
+- **Total Sessions**: 9
+- **Last Active**: 2026-08-24
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~174 | Active |
+| `journal-1.md` | ~195 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 9 | 2026-08-24 | 模型价格仅随所选模型填充 | `ab01ace` | `main` |
 | 8 | 2026-08-22 | 模型官方默认价格与可编辑配置 | `74e491f` | `main` |
 | 7 | 2026-08-22 | Qwen-inspired UI refinement | `6754219` | `codex/qwen-ui-refinement` |
 | 6 | 2026-08-22 | Add DeepSeek vision provider | `0c0dfd3` | `codex/vision-model-arena` |
